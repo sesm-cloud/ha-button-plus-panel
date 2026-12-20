@@ -19,7 +19,12 @@
           "safety_output": "Safety display value",
           "info_output": "Waste and modes display value",
           "temperature_sensor": "Temperature sensor",
-          "clock_output": "Clock and temperature display value"
+          "clock_output": "Clock and temperature display value",
+          "countdown_yellow": "Days until packaging collection",
+          "countdown_residual": "Days until residual waste collection",
+          "countdown_paper": "Days until paper collection",
+          "countdown_organic": "Days until organic waste collection",
+          "countdown_bulky": "Days until bulky waste collection"
         }
       },
       "reconfigure": {
@@ -40,7 +45,12 @@
           "safety_output": "Safety display value",
           "info_output": "Waste and modes display value",
           "temperature_sensor": "Temperature sensor",
-          "clock_output": "Clock and temperature display value"
+          "clock_output": "Clock and temperature display value",
+          "countdown_yellow": "Days until packaging collection",
+          "countdown_residual": "Days until residual waste collection",
+          "countdown_paper": "Days until paper collection",
+          "countdown_organic": "Days until organic waste collection",
+          "countdown_bulky": "Days until bulky waste collection"
         }
       }
     },
@@ -52,7 +62,8 @@
       "mqtt_waste_only": "Choose a suitable Button+ MQTT entity.",
       "waste_fields_required": "Choose a calendar, info button and LED for the waste reminder.",
       "separate_wall_led": "Select different entities for the front and wall LEDs.",
-      "clock_required": "Also choose a display value for the clock and temperature."
+      "clock_required": "Also choose a display value for the clock and temperature.",
+      "countdown_calendar_required": "Choose a waste collection calendar for the countdowns."
     },
     "abort": {
       "reconfigure_successful": "The panel configuration was updated."

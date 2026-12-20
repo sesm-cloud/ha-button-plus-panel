@@ -17,4 +17,11 @@ SAFETY_OUTPUT = "safety_output"
 INFO_OUTPUT = "info_output"
 CLOCK_OUTPUT = "clock_output"
 OUTPUTS = (HOUSE_OUTPUT, SAFETY_OUTPUT, INFO_OUTPUT)
-ALL_OUTPUTS = (*OUTPUTS, CLOCK_OUTPUT)
+COUNTDOWN_OUTPUTS = {
+    "yellow": "countdown_yellow",
+    "residual": "countdown_residual",
+    "paper": "countdown_paper",
+    "organic": "countdown_organic",
+    "bulky": "countdown_bulky",
+}
+ALL_OUTPUTS = (*OUTPUTS, CLOCK_OUTPUT, *COUNTDOWN_OUTPUTS.values())

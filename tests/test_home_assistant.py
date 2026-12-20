@@ -19,6 +19,7 @@ from custom_components.button_plus_panel.config_flow import ButtonPlusPanelConfi
 from custom_components.button_plus_panel.const import (
     CLOCK_OUTPUT,
     CONTACTS,
+    COUNTDOWN_OUTPUTS,
     DOMAIN,
     OUTPUTS,
     PAGE_CONTROL,
@@ -86,6 +87,19 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
             WASTE_CALENDAR: "waste_fields_required", WASTE_LED: "waste_fields_required"
         })
         data.update({WASTE_CALENDAR: "calendar.waste_test", WASTE_LED: led.entity_id})
+        self.assertEqual((await flow.async_step_user(data))["type"], FlowResultType.CREATE_ENTRY)
+
+    async def test_countdown_outputs_require_calendar_and_distinct_mqtt_text(self):
+        flow = ButtonPlusPanelConfigFlow()
+        flow.hass = self.hass
+        flow.context = {"source": config_entries.SOURCE_USER}
+        key = COUNTDOWN_OUTPUTS["bulky"]
+        data = {**self.data, key: self.data[OUTPUTS[0]]}
+        errors = (await flow.async_step_user(data))["errors"]
+        self.assertEqual(errors[WASTE_CALENDAR], "countdown_calendar_required")
+        self.assertEqual(errors["base"], "duplicate_output")
+        target = er.async_get(self.hass).async_get_or_create("text", "mqtt", key)
+        data.update({key: target.entity_id, WASTE_CALENDAR: "calendar.waste_test"})
         self.assertEqual((await flow.async_step_user(data))["type"], FlowResultType.CREATE_ENTRY)
 
     async def test_setup_state_change_reconnect_and_unload(self):

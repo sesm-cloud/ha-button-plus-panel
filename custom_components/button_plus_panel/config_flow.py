@@ -12,6 +12,7 @@ from .const import (
     ALARM_SENSORS,
     CLOCK_OUTPUT,
     CONTACTS,
+    COUNTDOWN_OUTPUTS,
     DELIVERY_MODE,
     DOMAIN,
     HOUSE_OUTPUT,
@@ -50,6 +51,7 @@ SCHEMA = vol.Schema(
         vol.Required(SAFETY_OUTPUT): _entity("text"),
         vol.Required(INFO_OUTPUT): _entity("text"),
         vol.Optional(CLOCK_OUTPUT): _entity("text"),
+        **{vol.Optional(key): _entity("text") for key in COUNTDOWN_OUTPUTS.values()},
     }
 )
 _WASTE_ENTITIES = {
@@ -92,6 +94,10 @@ class ButtonPlusPanelConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors["base"] = "output_in_use"
             if TEMPERATURE_SENSOR in user_input and CLOCK_OUTPUT not in user_input:
                 errors[TEMPERATURE_SENSOR] = "clock_required"
+            if not user_input.get(WASTE_CALENDAR) and any(
+                key in configured for key in COUNTDOWN_OUTPUTS.values()
+            ):
+                errors[WASTE_CALENDAR] = "countdown_calendar_required"
             for key, entity_id in configured.items():
                 target = registry.async_get(entity_id)
                 if target is None or target.platform != "mqtt" or target.domain != "text":

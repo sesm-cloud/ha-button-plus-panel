@@ -1,0 +1,156 @@
+"""Refresh the configured MQTT waste countdown texts."""
+
+import asyncio
+from datetime import datetime, time, timedelta
+import logging
+
+from homeassistant.const import ATTR_ENTITY_ID, ATTR_RESTORED, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import async_track_state_change_event, async_track_time_change
+from homeassistant.util import dt as dt_util
+
+from .const import COUNTDOWN_OUTPUTS, WASTE_CALENDAR
+from .waste_countdown import countdown_labels
+from .waste_runtime import _pickup_events
+
+_LOGGER = logging.getLogger(__name__)
+_HORIZON = timedelta(days=120)
+_CALENDAR_TIMEOUT = 10
+
+
+async def async_setup_countdowns(hass, entry):
+    """Attach countdown updates to the entry lifetime."""
+    outputs = {
+        category: target
+        for category, key in COUNTDOWN_OUTPUTS.items()
+        if (target := entry.data.get(key))
+    }
+    if outputs:
+        _CountdownRuntime(hass, entry, outputs).async_start()
+
+
+class _CountdownRuntime:
+    def __init__(self, hass, entry, outputs):
+        self.hass = hass
+        self.entry = entry
+        self.outputs = outputs
+        self.calendar = entry.data.get(WASTE_CALENDAR)
+        self.registry = er.async_get(hass)
+        self.active = True
+        self.running = False
+        self.query_pending = False
+        self.reconnected = set()
+        self.labels = {}
+        self.sent = {}
+
+    @callback
+    def async_start(self):
+        unload = self.entry.async_on_unload
+        unload(async_track_time_change(self.hass, self._calendar_changed, minute=0, second=0))
+        if self.calendar:
+            unload(async_track_state_change_event(self.hass, self.calendar, self._calendar_changed))
+        unload(async_track_state_change_event(self.hass, set(self.outputs.values()), self._text_changed))
+        unload(self._stop)
+        self._calendar_changed(None)
+
+    @callback
+    def _stop(self):
+        self.active = False
+
+    @callback
+    def _calendar_changed(self, _event_or_time):
+        self.query_pending = True
+        self._schedule()
+
+    @staticmethod
+    def _available(state):
+        return state is not None and state.state != STATE_UNAVAILABLE and not state.attributes.get(ATTR_RESTORED)
+
+    @callback
+    def _text_changed(self, event):
+        old, new = event.data["old_state"], event.data["new_state"]
+        if self._available(old) != self._available(new):
+            self.reconnected.add(event.data["entity_id"])
+            self._schedule()
+
+    @callback
+    def _schedule(self):
+        if self.active and not self.running:
+            self.running = True
+            self.entry.async_create_background_task(
+                self.hass, self._refresh(), "button_plus_panel_countdown_refresh"
+            )
+
+    def _calendar_available(self):
+        state = self.hass.states.get(self.calendar) if self.calendar else None
+        return self._available(state) and state.domain == "calendar" and state.state != STATE_UNKNOWN
+
+    async def _read_events(self, now):
+        if not self._calendar_available():
+            return []
+        today = now.date()
+        start = datetime.combine(today, time(), now.tzinfo)
+        end = datetime.combine(today + _HORIZON, time(), now.tzinfo)
+        try:
+            async with asyncio.timeout(_CALENDAR_TIMEOUT):
+                response = await self.hass.services.async_call(
+                    "calendar",
+                    "get_events",
+                    {
+                        ATTR_ENTITY_ID: self.calendar,
+                        "start_date_time": start.isoformat(),
+                        "end_date_time": end.isoformat(),
+                    },
+                    blocking=True,
+                    return_response=True,
+                )
+            events = _pickup_events(response, self.calendar, now.tzinfo)
+        except (HomeAssistantError, OSError, ValueError, TimeoutError) as err:
+            _LOGGER.debug("Could not read countdown events from %s: %s", self.calendar, err)
+            return []
+        return [(pickup, summary) for pickup, summary in events if today <= pickup < end.date()]
+
+    async def _refresh(self):
+        try:
+            while self.active and (self.query_pending or self.reconnected):
+                if self.query_pending:
+                    self.query_pending = False
+                    now = dt_util.now()
+                    events = await self._read_events(now)
+                    if self.query_pending or now.date() != dt_util.now().date():
+                        self.query_pending = True
+                        continue
+                    self.labels = countdown_labels(now.date(), events)
+                for target in self.reconnected:
+                    self.sent.pop(target, None)
+                self.reconnected.clear()
+                for category, target in self.outputs.items():
+                    if not self.active or self.query_pending:
+                        break
+                    await self._write(target, self.labels[category])
+        finally:
+            self.running = False
+
+    async def _write(self, target, label):
+        record = self.registry.async_get(target)
+        if (
+            record is None
+            or record.domain != "text"
+            or record.platform != "mqtt"
+            or not self._available(self.hass.states.get(target))
+        ):
+            self.sent.pop(target, None)
+            return
+        if self.sent.get(target) == label:
+            return
+        try:
+            await self.hass.services.async_call(
+                "text", "set_value", {ATTR_ENTITY_ID: target, "value": label}, blocking=True
+            )
+        except (HomeAssistantError, OSError) as err:
+            self.sent.pop(target, None)
+            _LOGGER.debug("Could not update waste countdown %s: %s", target, err)
+        else:
+            self.sent[target] = label

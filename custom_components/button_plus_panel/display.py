@@ -13,7 +13,6 @@ from homeassistant.helpers.event import (
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    ALL_OUTPUTS,
     ALARM_PANEL,
     ALARM_SENSORS,
     CLOCK_OUTPUT,
@@ -21,6 +20,7 @@ from .const import (
     DELIVERY_MODE,
     HOUSE_OUTPUT,
     INFO_OUTPUT,
+    OUTPUTS,
     PRESENCE_MODE,
     SAFETY_OUTPUT,
     TEMPERATURE_SENSOR,
@@ -42,7 +42,7 @@ class DisplaySync:
         self.entry = entry
         self.data = entry.data
         self.registry = er.async_get(hass)
-        self.outputs = {self.data[key] for key in ALL_OUTPUTS if key in self.data}
+        self.outputs = {self.data[key] for key in (*OUTPUTS, CLOCK_OUTPUT) if key in self.data}
         self.sent = {}
         self.active = True
         self.debouncer = Debouncer(

@@ -19,7 +19,12 @@
           "safety_output": "Anzeigewert Sicherheit",
           "info_output": "Anzeigewert Müll und Modi",
           "temperature_sensor": "Temperatursensor",
-          "clock_output": "Anzeigewert Uhrzeit und Temperatur"
+          "clock_output": "Anzeigewert Uhrzeit und Temperatur",
+          "countdown_yellow": "Resttage: Gelber Sack",
+          "countdown_residual": "Resttage: Restmüll",
+          "countdown_paper": "Resttage: Papier",
+          "countdown_organic": "Resttage: Bio",
+          "countdown_bulky": "Resttage: Sperrmüll"
         }
       },
       "reconfigure": {
@@ -40,7 +45,12 @@
           "safety_output": "Anzeigewert Sicherheit",
           "info_output": "Anzeigewert Müll und Modi",
           "temperature_sensor": "Temperatursensor",
-          "clock_output": "Anzeigewert Uhrzeit und Temperatur"
+          "clock_output": "Anzeigewert Uhrzeit und Temperatur",
+          "countdown_yellow": "Resttage: Gelber Sack",
+          "countdown_residual": "Resttage: Restmüll",
+          "countdown_paper": "Resttage: Papier",
+          "countdown_organic": "Resttage: Bio",
+          "countdown_bulky": "Resttage: Sperrmüll"
         }
       }
     },
@@ -52,7 +62,8 @@
       "mqtt_waste_only": "Wähle eine passende MQTT-Entität des Button+.",
       "waste_fields_required": "Für die Müll-Erinnerung sind Abfallkalender, Info-Taste und LED nötig.",
       "separate_wall_led": "Wähle für Front und Wand zwei unterschiedliche LEDs.",
-      "clock_required": "Wähle auch den Anzeigewert für Uhrzeit und Temperatur."
+      "clock_required": "Wähle auch den Anzeigewert für Uhrzeit und Temperatur.",
+      "countdown_calendar_required": "Wähle für die Resttage-Anzeige einen Abfallkalender."
     },
     "abort": {
       "reconfigure_successful": "Die Panelkonfiguration wurde aktualisiert."

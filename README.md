@@ -37,6 +37,15 @@ Optionally select the panel's MQTT page number entity to switch between
 pages 1 and 2 with a short press. Use a button whose event entity reports
 `shortpress` and `longpress` rather than binding `click` to a second action.
 
+On page 2, the five optional countdown fields can write to the center labels
+of individual MQTT-discovered buttons. Put the waste type in each button's
+static top label, without binding any actions to those page-2 buttons. The
+front LEDs can be configured separately as color markers: yellow for
+packaging, white for residual waste, blue for paper and orange for organic
+waste. The center label shows days until the next collection in the
+calendar (today is `0`, no known event within 120 days is `–`). The countdown
+does not add bulky waste to the page-1 LED reminder.
+
 Run the local checks with Python 3.14:
 
 ```sh
