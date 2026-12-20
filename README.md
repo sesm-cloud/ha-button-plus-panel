@@ -50,7 +50,8 @@ Enable **Sort the waste info page by next collection** to show the earliest
 date first. All five positions need the Button+ MQTT discovery IDs for their
 center label, top label and front RGB LED. Sorting changes the name, number
 and color together; it does not bind or move button actions. Entries without
-a known date appear last.
+a known date appear last. Page-2 front LEDs use half brightness when the
+pickup is more than three days away or no date is known.
 
 Run the local checks with Python 3.14:
 

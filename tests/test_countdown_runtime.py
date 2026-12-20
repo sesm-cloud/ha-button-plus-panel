@@ -97,7 +97,7 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
 
     async def _turn_on(self, call):
         data = call.data
-        self.light_writes.append((data["entity_id"], data["rgb_color"]))
+        self.light_writes.append((data["entity_id"], data["rgb_color"], data["brightness"]))
         self.hass.states.async_set(data["entity_id"], "on")
 
     def _enable_sort(self, slots):
@@ -163,6 +163,11 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.writes, [(paper, "1")])
         self.assertEqual(len(self.windows), 1)
 
+    def test_countdown_brightness_changes_at_three_days(self):
+        for days, expected in (("0", 64), ("3", 64), ("4", 32), ("100", 32), ("–", 32)):
+            with self.subTest(days=days):
+                self.assertEqual(countdown_runtime._countdown_brightness(days), expected)
+
     async def test_sorted_slots_reorder_cache_and_repaint_after_reconnect(self):
         slots = tuple(
             (self._entity(f"center_{i}", "mqtt"), self._entity(f"top_{i}", "mqtt"),
@@ -181,9 +186,10 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
             for item in ((center, days), (top, title))
         ])
         self.assertEqual(self.light_writes, [
-            (front, color)
-            for (_, _, front), color in zip(
-                slots, [(255, 255, 0), (0, 0, 255), (255, 255, 255), (255, 128, 0), (255, 0, 0)], strict=True
+            (front, color, brightness)
+            for (_, _, front), color, brightness in zip(
+                slots, [(255, 255, 0), (0, 0, 255), (255, 255, 255), (255, 128, 0), (255, 0, 0)],
+                [64, 64, 32, 32, 32], strict=True
             )
         ])
         self.writes.clear()
@@ -208,7 +214,7 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
             await self._settle()
         center, top, front = slots[0]
         self.assertEqual(self.writes, [(center, "0"), (top, "Papier")])
-        self.assertEqual(self.light_writes, [(front, (0, 0, 255))])
+        self.assertEqual(self.light_writes, [(front, (0, 0, 255), 64)])
         self.assertEqual(len(self.windows), 3)
 
         await self._unload()

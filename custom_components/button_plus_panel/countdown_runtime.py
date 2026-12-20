@@ -19,6 +19,12 @@ from .waste_runtime import _pickup_events
 _LOGGER = logging.getLogger(__name__)
 _HORIZON = timedelta(days=120)
 _CALENDAR_TIMEOUT = 10
+_BRIGHTNESS_NEAR = 64
+_BRIGHTNESS_DIM = _BRIGHTNESS_NEAR // 2
+
+
+def _countdown_brightness(days):
+    return _BRIGHTNESS_NEAR if days.isdecimal() and int(days) <= 3 else _BRIGHTNESS_DIM
 
 
 async def async_setup_countdowns(hass, entry):
@@ -134,27 +140,30 @@ class _CountdownRuntime:
                 for target in self.reconnected:
                     self.sent.pop(target, None)
                 self.reconnected.clear()
-                for target, domain, service, field, value in self._output_values():
+                for target, domain, service, settings in self._output_values():
                     if not self.active or self.query_pending:
                         break
-                    await self._write(target, domain, service, field, value)
+                    await self._write(target, domain, service, settings)
         finally:
             self.running = False
 
     def _output_values(self):
         if not self.slots:
             for category, target in self.outputs.items():
-                yield target, "text", "set_value", "value", self.labels[category]
+                yield target, "text", "set_value", {"value": self.labels[category]}
             return
         if resolve_sorted_targets(self.registry, self.entry.data) != self.slots:
             self.sent.clear()
             return
         for (center, top, front), row in zip(self.slots, sorted_countdown_rows(self.labels), strict=True):
-            yield center, "text", "set_value", "value", row.days
-            yield top, "text", "set_value", "value", row.title
-            yield front, "light", "turn_on", "rgb_color", row.color
+            yield center, "text", "set_value", {"value": row.days}
+            yield top, "text", "set_value", {"value": row.title}
+            yield front, "light", "turn_on", {
+                "rgb_color": row.color,
+                "brightness": _countdown_brightness(row.days),
+            }
 
-    async def _write(self, target, domain, service, field, value):
+    async def _write(self, target, domain, service, settings):
         record = self.registry.async_get(target)
         if (
             record is None
@@ -164,14 +173,14 @@ class _CountdownRuntime:
         ):
             self.sent.pop(target, None)
             return
-        if self.sent.get(target) == value:
+        if self.sent.get(target) == settings:
             return
         try:
             await self.hass.services.async_call(
-                domain, service, {ATTR_ENTITY_ID: target, field: value}, blocking=True
+                domain, service, {ATTR_ENTITY_ID: target, **settings}, blocking=True
             )
         except (HomeAssistantError, OSError) as err:
             self.sent.pop(target, None)
             _LOGGER.debug("Could not update waste countdown %s: %s", target, err)
         else:
-            self.sent[target] = value
+            self.sent[target] = settings
