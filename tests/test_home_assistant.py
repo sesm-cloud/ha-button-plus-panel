@@ -1,0 +1,128 @@
+import asyncio
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import MappingProxyType
+import unittest
+
+try:
+    from homeassistant import bootstrap, config_entries, loader
+    from homeassistant.core import HomeAssistant
+    from homeassistant.data_entry_flow import FlowResultType
+    from homeassistant.helpers import entity_registry as er
+except ModuleNotFoundError as err:
+    if err.name != "homeassistant":
+        raise
+    raise unittest.SkipTest("Home Assistant is required for the runtime tests") from err
+
+from custom_components.button_plus_panel import async_setup_entry, async_unload_entry
+from custom_components.button_plus_panel.config_flow import ButtonPlusPanelConfigFlow
+from custom_components.button_plus_panel.const import (
+    CLOCK_OUTPUT,
+    CONTACTS,
+    DOMAIN,
+    OUTPUTS,
+    PAGE_CONTROL,
+    TEMPERATURE_SENSOR,
+    WASTE_BUTTON,
+    WASTE_CALENDAR,
+    WASTE_LED,
+)
+
+
+class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        config = TemporaryDirectory()
+        self.addCleanup(config.cleanup)
+        Path(config.name, ".storage").mkdir()
+        self.hass = HomeAssistant(config.name)
+        self.hass.config_entries = config_entries.ConfigEntries(self.hass, {})
+        self.addAsyncCleanup(self.hass.async_stop, force=True)
+        loader.async_setup(self.hass)
+        self.assertTrue(await bootstrap.async_load_base_functionality(self.hass))
+        registry = er.async_get(self.hass)
+        self.data = {CONTACTS: ["binary_sensor.test_door"]}
+        for key in OUTPUTS:
+            target = registry.async_get_or_create("text", "mqtt", key, suggested_object_id=key)
+            self.data[key] = target.entity_id
+            self.hass.states.async_set(target.entity_id, "initial", {"max": 80})
+
+    async def test_config_flow_checks_outputs_and_accepts_mqtt_text(self):
+        flow = ButtonPlusPanelConfigFlow()
+        flow.hass = self.hass
+        flow.context = {"source": config_entries.SOURCE_USER}
+        form = await flow.async_step_user()
+        self.assertEqual(form["type"], FlowResultType.FORM)
+        repeated = {**self.data, OUTPUTS[1]: self.data[OUTPUTS[0]]}
+        self.assertEqual(
+            (await flow.async_step_user(repeated))["errors"]["base"], "duplicate_output"
+        )
+        result = await flow.async_step_user(self.data)
+        self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
+        self.assertEqual(result["data"], self.data)
+
+    async def test_clock_output_can_have_an_outside_temperature_sensor(self):
+        flow = ButtonPlusPanelConfigFlow()
+        flow.hass = self.hass
+        flow.context = {"source": config_entries.SOURCE_USER}
+        data = {**self.data, TEMPERATURE_SENSOR: "sensor.outside"}
+        self.assertEqual(
+            (await flow.async_step_user(data))["errors"][TEMPERATURE_SENSOR], "clock_required"
+        )
+        target = er.async_get(self.hass).async_get_or_create("text", "mqtt", CLOCK_OUTPUT)
+        data[CLOCK_OUTPUT] = target.entity_id
+        self.assertEqual((await flow.async_step_user(data))["type"], FlowResultType.CREATE_ENTRY)
+
+    async def test_waste_controls_require_calendar_and_mqtt_entities(self):
+        flow = ButtonPlusPanelConfigFlow()
+        flow.hass = self.hass
+        flow.context = {"source": config_entries.SOURCE_USER}
+        registry = er.async_get(self.hass)
+        button = registry.async_get_or_create("event", "mqtt", WASTE_BUTTON)
+        led = registry.async_get_or_create("light", "mqtt", WASTE_LED)
+        page = registry.async_get_or_create("number", "mqtt", PAGE_CONTROL)
+        data = {**self.data, WASTE_BUTTON: button.entity_id, PAGE_CONTROL: page.entity_id}
+        errors = (await flow.async_step_user(data))["errors"]
+        self.assertEqual(errors, {
+            WASTE_CALENDAR: "waste_fields_required", WASTE_LED: "waste_fields_required"
+        })
+        data.update({WASTE_CALENDAR: "calendar.waste_test", WASTE_LED: led.entity_id})
+        self.assertEqual((await flow.async_step_user(data))["type"], FlowResultType.CREATE_ENTRY)
+
+    async def test_setup_state_change_reconnect_and_unload(self):
+        updates = asyncio.Queue()
+
+        async def record(call):
+            updates.put_nowait((call.data["entity_id"], call.data["value"]))
+
+        self.hass.services.async_register("text", "set_value", record)
+        contact = self.data[CONTACTS][0]
+        self.hass.states.async_set(contact, "off")
+        entry = config_entries.ConfigEntry(
+            data=self.data,
+            discovery_keys=MappingProxyType({}),
+            domain=DOMAIN,
+            minor_version=1,
+            options={},
+            source=config_entries.SOURCE_USER,
+            state=config_entries.ConfigEntryState.LOADED,
+            subentries_data=None,
+            title="Test panel",
+            unique_id=None,
+            version=1,
+        )
+        house = self.data[OUTPUTS[0]]
+        self.assertTrue(await async_setup_entry(self.hass, entry))
+        initial = dict([await asyncio.wait_for(updates.get(), 2) for _ in OUTPUTS])
+        self.assertEqual(initial[house], "Alle zu")
+
+        self.hass.states.async_set(contact, "on")
+        self.assertEqual(await asyncio.wait_for(updates.get(), 2), (house, "1 offen"))
+        self.hass.states.async_set(house, "unavailable")
+        self.hass.states.async_set(house, "unknown", {"max": 80})
+        self.assertEqual(await asyncio.wait_for(updates.get(), 2), (house, "1 offen"))
+
+        self.assertTrue(await async_unload_entry(self.hass, entry))
+        await entry._async_process_on_unload(self.hass)
+        self.hass.states.async_set(contact, "off")
+        with self.assertRaises(TimeoutError):
+            await asyncio.wait_for(updates.get(), 0.5)

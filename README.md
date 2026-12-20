@@ -1,0 +1,50 @@
+# Button+ Panel for Home Assistant
+
+Button+ Panel is a custom Home Assistant integration for a wall-mounted Button+.
+It is intended to show the information you need when leaving home: open doors
+and windows, alarm status, the next waste collection and active household modes.
+
+The Button+ connects to Home Assistant through its existing MQTT discovery
+integration. Panel mappings are configured in Home Assistant and are not part
+of this repository.
+
+## Development status
+
+The first development pass covers the display. Gate, light and mode commands
+are not enabled by this version. The panel is not a substitute for an alarm
+panel or other safety equipment. During a network outage the display itself
+may retain its last value, which is not an indication of current conditions.
+
+## Installation
+
+Add `https://github.com/sesm-cloud/ha-button-plus-panel` to the Home Assistant
+Marketplace as a custom repository of type **Integration**, then install a
+released version. Home Assistant 2026.12.2 or newer is required.
+
+After installation, choose Button+ Panel under **Settings → Devices & services**.
+Select three distinct MQTT-discovered Button+ display **value** entities: House,
+Safety, and Waste / Modes. Configure the labels and placement of those items in
+the Button+ itself. For the two-page layout, put Waste / Modes on page 2 and
+select a fourth display value for the clock and optional outside temperature
+on page 1. Sources and outputs can be changed through **Reconfigure**.
+
+For the optional reminder, select the waste calendar, an MQTT event entity for
+the Info button and the corresponding MQTT RGB LED. An optional wall LED
+mirrors its color and off state. The LED is only active from
+18:00 to midnight on the day before collection. A long press acknowledges all
+collections for the next day; the acknowledgement survives restarts.
+Optionally select the panel's MQTT page number entity to switch between
+pages 1 and 2 with a short press. Use a button whose event entity reports
+`shortpress` and `longpress` rather than binding `click` to a second action.
+
+Run the local checks with Python 3.14:
+
+```sh
+python -m pip install homeassistant==2026.12.2
+python -m compileall -q custom_components tests
+python -m unittest discover -s tests -v
+```
+
+Without Home Assistant installed, the presentation tests still run. The runtime
+tests use a local Home Assistant instance with a recorded text service; they do
+not connect to a broker or a device.

@@ -1,0 +1,61 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Button+ display",
+        "description": "Choose Home Assistant sources and three different MQTT text entities for the display values.",
+        "data": {
+          "contacts": "Door and window contacts",
+          "alarm_panel": "Alarm panel",
+          "alarm_sensors": "Alarm sensors",
+          "waste_calendar": "Waste collection calendar",
+          "waste_led": "Waste reminder RGB LED",
+          "waste_wall_led": "Optional waste reminder wall LED",
+          "waste_button": "Info button (MQTT event)",
+          "page_control": "Page control (for short press)",
+          "delivery_mode": "Delivery expected",
+          "presence_mode": "Presence simulation",
+          "house_output": "House display value",
+          "safety_output": "Safety display value",
+          "info_output": "Waste and modes display value",
+          "temperature_sensor": "Temperature sensor",
+          "clock_output": "Clock and temperature display value"
+        }
+      },
+      "reconfigure": {
+        "title": "Edit Button+ display",
+        "description": "Change the source entities or the display values.",
+        "data": {
+          "contacts": "Door and window contacts",
+          "alarm_panel": "Alarm panel",
+          "alarm_sensors": "Alarm sensors",
+          "waste_calendar": "Waste collection calendar",
+          "waste_led": "Waste reminder RGB LED",
+          "waste_wall_led": "Optional waste reminder wall LED",
+          "waste_button": "Info button (MQTT event)",
+          "page_control": "Page control (for short press)",
+          "delivery_mode": "Delivery expected",
+          "presence_mode": "Presence simulation",
+          "house_output": "House display value",
+          "safety_output": "Safety display value",
+          "info_output": "Waste and modes display value",
+          "temperature_sensor": "Temperature sensor",
+          "clock_output": "Clock and temperature display value"
+        }
+      }
+    },
+    "error": {
+      "select_contacts": "Choose at least one door or window contact.",
+      "duplicate_output": "Choose a separate display entity for each field.",
+      "output_in_use": "A display entity is already used by another panel.",
+      "mqtt_display_only": "Choose MQTT text entities for the display.",
+      "mqtt_waste_only": "Choose a suitable Button+ MQTT entity.",
+      "waste_fields_required": "Choose a calendar, info button and LED for the waste reminder.",
+      "separate_wall_led": "Select different entities for the front and wall LEDs.",
+      "clock_required": "Also choose a display value for the clock and temperature."
+    },
+    "abort": {
+      "reconfigure_successful": "The panel configuration was updated."
+    }
+  }
+}

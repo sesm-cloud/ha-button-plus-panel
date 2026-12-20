@@ -1,0 +1,184 @@
+"""Bridge Home Assistant state to the existing Button+ MQTT text entities."""
+
+import logging
+
+from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.debounce import Debouncer
+from homeassistant.helpers.event import (
+    async_track_state_change_event,
+    async_track_time_change,
+)
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    ALL_OUTPUTS,
+    ALARM_PANEL,
+    ALARM_SENSORS,
+    CLOCK_OUTPUT,
+    CONTACTS,
+    DELIVERY_MODE,
+    HOUSE_OUTPUT,
+    INFO_OUTPUT,
+    PRESENCE_MODE,
+    SAFETY_OUTPUT,
+    TEMPERATURE_SENSOR,
+    WASTE_CALENDAR,
+)
+from .presentation import SafetySource, build_page
+from .text_format import clock_line, display_lines
+
+_LOGGER = logging.getLogger(__name__)
+_MISSING = {"unknown", "unavailable"}
+_PRIORITY = {"smoke": 3, "carbon_monoxide": 3, "gas": 3, "moisture": 1}
+
+
+class DisplaySync:
+    """Listen only to configured sources and availability changes."""
+
+    def __init__(self, hass, entry):
+        self.hass = hass
+        self.entry = entry
+        self.data = entry.data
+        self.registry = er.async_get(hass)
+        self.outputs = {self.data[key] for key in ALL_OUTPUTS if key in self.data}
+        self.sent = {}
+        self.active = True
+        self.debouncer = Debouncer(
+            hass, _LOGGER, cooldown=0.25, immediate=False, function=self._async_sync
+        )
+
+    @callback
+    def async_start(self):
+        sources = set(self.data[CONTACTS]) | set(self.data.get(ALARM_SENSORS, ()))
+        for key in (ALARM_PANEL, WASTE_CALENDAR, DELIVERY_MODE, PRESENCE_MODE, TEMPERATURE_SENSOR):
+            if entity_id := self.data.get(key):
+                sources.add(entity_id)
+        self.entry.async_on_unload(
+            async_track_state_change_event(self.hass, sources | self.outputs, self._async_changed)
+        )
+        midnight = {} if CLOCK_OUTPUT in self.data else {"hour": 0, "minute": 0}
+        self.entry.async_on_unload(
+            async_track_time_change(self.hass, self._async_tick, second=0, **midnight)
+        )
+        self.entry.async_on_unload(self._async_stop)
+        self.entry.async_create_background_task(
+            self.hass, self.debouncer.async_call(), "button_plus_panel_initial_sync"
+        )
+
+    @callback
+    def _async_stop(self):
+        self.active = False
+        self.debouncer.async_shutdown()
+
+    async def _async_changed(self, event):
+        entity_id = event.data["entity_id"]
+        if entity_id in self.outputs:
+            old = event.data["old_state"]
+            new = event.data["new_state"]
+            if old and new and old.state not in _MISSING and new.state not in _MISSING:
+                return
+            self.sent.pop(entity_id, None)
+        await self.debouncer.async_call()
+
+    async def _async_tick(self, _now):
+        await self.debouncer.async_call()
+
+    def _state(self, entity_id):
+        return self.hass.states.get(entity_id) if entity_id else None
+
+    def _value(self, entity_id):
+        return state.state if (state := self._state(entity_id)) else None
+
+    def _mode(self, key):
+        return {"on": True, "off": False}.get(self._value(self.data.get(key)))
+
+    def _waste(self):
+        calendar = self._state(self.data.get(WASTE_CALENDAR))
+        if calendar is None or calendar.state in _MISSING:
+            return ()
+        attrs = calendar.attributes
+        start = attrs.get("start_time")
+        name = attrs.get("message")
+        if not isinstance(start, str) or not isinstance(name, str) or not name.strip():
+            return ()
+        try:
+            parsed = dt_util.parse_datetime(start)
+            if parsed is None:
+                pickup_day = dt_util.parse_date(start)
+                return ((pickup_day, name),) if pickup_day else ()
+            if parsed.tzinfo is not None:
+                parsed = dt_util.as_local(parsed)
+            return ((parsed.date(), name),)
+        except ValueError:
+            return ()
+
+    async def _async_sync(self):
+        sensors = []
+        for entity_id in self.data.get(ALARM_SENSORS, ()):
+            state = self._state(entity_id)
+            sensors.append(
+                SafetySource(
+                    state.name if state else entity_id,
+                    state.state if state else None,
+                    _PRIORITY.get(state.attributes.get("device_class"), 0) if state else 0,
+                )
+            )
+        panel = self.data.get(ALARM_PANEL)
+        now = dt_util.now()
+        page = build_page(
+            today=now.date(),
+            contact_states=(self._value(entity_id) for entity_id in self.data[CONTACTS]),
+            safety_sources=sensors,
+            alarm_panel_state=(self._value(panel) or "unknown") if panel else None,
+            waste_dates=self._waste(),
+            delivery=self._mode(DELIVERY_MODE),
+            presence_simulation=self._mode(PRESENCE_MODE),
+        )
+        lines = display_lines(
+            page,
+            any(self.data.get(key) for key in (ALARM_PANEL, ALARM_SENSORS)),
+            bool(self.data.get(WASTE_CALENDAR)),
+        )
+        writes = dict(zip((HOUSE_OUTPUT, SAFETY_OUTPUT, INFO_OUTPUT), lines, strict=True))
+        if CLOCK_OUTPUT in self.data:
+            sensor = self._state(self.data.get(TEMPERATURE_SENSOR))
+            writes[CLOCK_OUTPUT] = clock_line(
+                now,
+                sensor.state if sensor else None,
+                sensor.attributes.get("unit_of_measurement") if sensor else None,
+                show_temperature=TEMPERATURE_SENSOR in self.data,
+            )
+        for key, line in writes.items():
+            if not self.active:
+                return
+            await self._async_write(self.data[key], line)
+
+    async def _async_write(self, entity_id, line):
+        state = self._state(entity_id)
+        registry_entry = self.registry.async_get(entity_id)
+        if (
+            state is None
+            or state.state == "unavailable"
+            or registry_entry is None
+            or registry_entry.platform != "mqtt"
+            or registry_entry.domain != "text"
+        ):
+            return
+        limit = state.attributes.get("max", 255)
+        if isinstance(limit, int) and 0 < limit < len(line):
+            line = line[: limit - 1] + "…"
+        if self.sent.get(entity_id) == line:
+            return
+        try:
+            await self.hass.services.async_call(
+                "text",
+                "set_value",
+                {"entity_id": entity_id, "value": line},
+                blocking=True,
+            )
+        except HomeAssistantError as err:
+            _LOGGER.debug("Could not update display entity %s: %s", entity_id, err)
+        else:
+            self.sent[entity_id] = line

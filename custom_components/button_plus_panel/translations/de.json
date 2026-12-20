@@ -1,0 +1,61 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Button+-Display",
+        "description": "Wähle die Datenquellen in Home Assistant und drei verschiedene MQTT-Textentitäten für die Anzeigewerte.",
+        "data": {
+          "contacts": "Tür- und Fensterkontakte",
+          "alarm_panel": "Alarmanlage",
+          "alarm_sensors": "Alarmmelder",
+          "waste_calendar": "Abfallkalender",
+          "waste_led": "RGB-LED für die Müll-Erinnerung",
+          "waste_wall_led": "Optionale Wand-LED für die Müll-Erinnerung",
+          "waste_button": "Info-Taste (MQTT-Ereignis)",
+          "page_control": "Seitenwahl (für den Kurzdruck)",
+          "delivery_mode": "Lieferung erwartet",
+          "presence_mode": "Anwesenheitssimulation",
+          "house_output": "Anzeigewert Haus",
+          "safety_output": "Anzeigewert Sicherheit",
+          "info_output": "Anzeigewert Müll und Modi",
+          "temperature_sensor": "Temperatursensor",
+          "clock_output": "Anzeigewert Uhrzeit und Temperatur"
+        }
+      },
+      "reconfigure": {
+        "title": "Button+-Display bearbeiten",
+        "description": "Ändere die Datenquellen oder die Anzeigewerte.",
+        "data": {
+          "contacts": "Tür- und Fensterkontakte",
+          "alarm_panel": "Alarmanlage",
+          "alarm_sensors": "Alarmmelder",
+          "waste_calendar": "Abfallkalender",
+          "waste_led": "RGB-LED für die Müll-Erinnerung",
+          "waste_wall_led": "Optionale Wand-LED für die Müll-Erinnerung",
+          "waste_button": "Info-Taste (MQTT-Ereignis)",
+          "page_control": "Seitenwahl (für den Kurzdruck)",
+          "delivery_mode": "Lieferung erwartet",
+          "presence_mode": "Anwesenheitssimulation",
+          "house_output": "Anzeigewert Haus",
+          "safety_output": "Anzeigewert Sicherheit",
+          "info_output": "Anzeigewert Müll und Modi",
+          "temperature_sensor": "Temperatursensor",
+          "clock_output": "Anzeigewert Uhrzeit und Temperatur"
+        }
+      }
+    },
+    "error": {
+      "select_contacts": "Wähle mindestens einen Tür- oder Fensterkontakt.",
+      "duplicate_output": "Wähle für jedes Feld eine eigene Anzeigeentität.",
+      "output_in_use": "Eine Anzeigeentität wird bereits von einem anderen Panel verwendet.",
+      "mqtt_display_only": "Wähle MQTT-Textentitäten für die Anzeige.",
+      "mqtt_waste_only": "Wähle eine passende MQTT-Entität des Button+.",
+      "waste_fields_required": "Für die Müll-Erinnerung sind Abfallkalender, Info-Taste und LED nötig.",
+      "separate_wall_led": "Wähle für Front und Wand zwei unterschiedliche LEDs.",
+      "clock_required": "Wähle auch den Anzeigewert für Uhrzeit und Temperatur."
+    },
+    "abort": {
+      "reconfigure_successful": "Die Panelkonfiguration wurde aktualisiert."
+    }
+  }
+}

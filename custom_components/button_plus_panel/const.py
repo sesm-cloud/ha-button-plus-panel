@@ -1,0 +1,20 @@
+DOMAIN = "button_plus_panel"
+
+CONTACTS = "contacts"
+ALARM_PANEL = "alarm_panel"
+ALARM_SENSORS = "alarm_sensors"
+WASTE_CALENDAR = "waste_calendar"
+WASTE_LED = "waste_led"
+WASTE_WALL_LED = "waste_wall_led"
+WASTE_BUTTON = "waste_button"
+PAGE_CONTROL = "page_control"
+DELIVERY_MODE = "delivery_mode"
+PRESENCE_MODE = "presence_mode"
+TEMPERATURE_SENSOR = "temperature_sensor"
+
+HOUSE_OUTPUT = "house_output"
+SAFETY_OUTPUT = "safety_output"
+INFO_OUTPUT = "info_output"
+CLOCK_OUTPUT = "clock_output"
+OUTPUTS = (HOUSE_OUTPUT, SAFETY_OUTPUT, INFO_OUTPUT)
+ALL_OUTPUTS = (*OUTPUTS, CLOCK_OUTPUT)

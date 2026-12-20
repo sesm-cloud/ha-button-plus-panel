@@ -1,0 +1,12 @@
+{
+  "domain": "button_plus_panel",
+  "name": "Button+ Panel",
+  "codeowners": ["@sesm83"],
+  "config_flow": true,
+  "dependencies": ["mqtt"],
+  "documentation": "https://github.com/sesm-cloud/ha-button-plus-panel",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/sesm-cloud/ha-button-plus-panel/issues",
+  "version": "0.1.0"
+}
