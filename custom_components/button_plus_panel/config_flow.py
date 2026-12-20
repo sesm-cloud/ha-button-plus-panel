@@ -4,7 +4,7 @@ import voluptuous as vol
 
 from homeassistant import config_entries
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig
+from homeassistant.helpers.selector import BooleanSelector, EntitySelector, EntitySelectorConfig
 
 from .const import (
     ALL_OUTPUTS,
@@ -13,6 +13,7 @@ from .const import (
     CLOCK_OUTPUT,
     CONTACTS,
     COUNTDOWN_OUTPUTS,
+    COUNTDOWN_SORT,
     DELIVERY_MODE,
     DOMAIN,
     HOUSE_OUTPUT,
@@ -26,6 +27,7 @@ from .const import (
     WASTE_LED,
     WASTE_WALL_LED,
 )
+from .countdown_targets import resolve_sorted_targets
 
 
 def _entity(*domains, multiple=False):
@@ -52,6 +54,7 @@ SCHEMA = vol.Schema(
         vol.Required(INFO_OUTPUT): _entity("text"),
         vol.Optional(CLOCK_OUTPUT): _entity("text"),
         **{vol.Optional(key): _entity("text") for key in COUNTDOWN_OUTPUTS.values()},
+        vol.Optional(COUNTDOWN_SORT): BooleanSelector(),
     }
 )
 _WASTE_ENTITIES = {
@@ -98,6 +101,8 @@ class ButtonPlusPanelConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 key in configured for key in COUNTDOWN_OUTPUTS.values()
             ):
                 errors[WASTE_CALENDAR] = "countdown_calendar_required"
+            if user_input.get(COUNTDOWN_SORT) and resolve_sorted_targets(registry, user_input) is None:
+                errors[COUNTDOWN_SORT] = "countdown_sort_targets"
             for key, entity_id in configured.items():
                 target = registry.async_get(entity_id)
                 if target is None or target.platform != "mqtt" or target.domain != "text":

@@ -24,4 +24,5 @@ COUNTDOWN_OUTPUTS = {
     "organic": "countdown_organic",
     "bulky": "countdown_bulky",
 }
+COUNTDOWN_SORT = "countdown_sort"
 ALL_OUTPUTS = (*OUTPUTS, CLOCK_OUTPUT, *COUNTDOWN_OUTPUTS.values())

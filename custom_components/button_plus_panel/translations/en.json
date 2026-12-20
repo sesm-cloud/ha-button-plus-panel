@@ -24,7 +24,8 @@
           "countdown_residual": "Days until residual waste collection",
           "countdown_paper": "Days until paper collection",
           "countdown_organic": "Days until organic waste collection",
-          "countdown_bulky": "Days until bulky waste collection"
+          "countdown_bulky": "Days until bulky waste collection",
+          "countdown_sort": "Sort the waste info page by next collection"
         }
       },
       "reconfigure": {
@@ -50,7 +51,8 @@
           "countdown_residual": "Days until residual waste collection",
           "countdown_paper": "Days until paper collection",
           "countdown_organic": "Days until organic waste collection",
-          "countdown_bulky": "Days until bulky waste collection"
+          "countdown_bulky": "Days until bulky waste collection",
+          "countdown_sort": "Sort the waste info page by next collection"
         }
       }
     },
@@ -63,7 +65,8 @@
       "waste_fields_required": "Choose a calendar, info button and LED for the waste reminder.",
       "separate_wall_led": "Select different entities for the front and wall LEDs.",
       "clock_required": "Also choose a display value for the clock and temperature.",
-      "countdown_calendar_required": "Choose a waste collection calendar for the countdowns."
+      "countdown_calendar_required": "Choose a waste collection calendar for the countdowns.",
+      "countdown_sort_targets": "Sorting requires an MQTT center label, top label and front RGB LED for each of the five page-two buttons."
     },
     "abort": {
       "reconfigure_successful": "The panel configuration was updated."

@@ -24,7 +24,8 @@
           "countdown_residual": "Resttage: Restmüll",
           "countdown_paper": "Resttage: Papier",
           "countdown_organic": "Resttage: Bio",
-          "countdown_bulky": "Resttage: Sperrmüll"
+          "countdown_bulky": "Resttage: Sperrmüll",
+          "countdown_sort": "Müll-Infoseite nach dem nächsten Termin sortieren"
         }
       },
       "reconfigure": {
@@ -50,7 +51,8 @@
           "countdown_residual": "Resttage: Restmüll",
           "countdown_paper": "Resttage: Papier",
           "countdown_organic": "Resttage: Bio",
-          "countdown_bulky": "Resttage: Sperrmüll"
+          "countdown_bulky": "Resttage: Sperrmüll",
+          "countdown_sort": "Müll-Infoseite nach dem nächsten Termin sortieren"
         }
       }
     },
@@ -63,7 +65,8 @@
       "waste_fields_required": "Für die Müll-Erinnerung sind Abfallkalender, Info-Taste und LED nötig.",
       "separate_wall_led": "Wähle für Front und Wand zwei unterschiedliche LEDs.",
       "clock_required": "Wähle auch den Anzeigewert für Uhrzeit und Temperatur.",
-      "countdown_calendar_required": "Wähle für die Resttage-Anzeige einen Abfallkalender."
+      "countdown_calendar_required": "Wähle für die Resttage-Anzeige einen Abfallkalender.",
+      "countdown_sort_targets": "Für die Sortierung brauchen alle fünf Tasten auf Seite 2 jeweils ein MQTT-Mittellabel, ein oberes Label und eine RGB-Front-LED."
     },
     "abort": {
       "reconfigure_successful": "Die Panelkonfiguration wurde aktualisiert."

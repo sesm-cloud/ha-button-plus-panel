@@ -1,7 +1,11 @@
 import unittest
 from datetime import date, datetime, timedelta, timezone
 
-from custom_components.button_plus_panel.waste_countdown import countdown_labels
+from custom_components.button_plus_panel.waste_countdown import (
+    CountdownRow,
+    countdown_labels,
+    sorted_countdown_rows,
+)
 from custom_components.button_plus_panel.waste_reminder import (
     WasteReminder,
     build_waste_reminder,
@@ -57,3 +61,36 @@ class WasteCountdownTests(unittest.TestCase):
         pickups = [(TODAY + timedelta(days=1), "Sperrmüll")]
         self.assertEqual(countdown_labels(TODAY, pickups)["bulky"], "1")
         self.assertEqual(build_waste_reminder(now, pickups), WasteReminder())
+
+    def test_sorted_rows_keep_days_title_and_color_with_category(self):
+        labels = countdown_labels(
+            TODAY,
+            [
+                (TODAY + timedelta(days=10), "Bioabfall"),
+                (TODAY + timedelta(days=2), "Restmüll, Gelber Sack"),
+                (TODAY, "Sperrmüll"),
+            ],
+        )
+        self.assertEqual(
+            sorted_countdown_rows(labels),
+            [
+                CountdownRow("bulky", "Sperrmüll", "0", (255, 0, 0)),
+                CountdownRow("yellow", "Gelber Sack", "2", (255, 255, 0)),
+                CountdownRow("residual", "Restmüll", "2", (255, 255, 255)),
+                CountdownRow("organic", "Bio", "10", (255, 128, 0)),
+                CountdownRow("paper", "Papier", "–", (0, 0, 255)),
+            ],
+        )
+
+    def test_missing_rows_preserve_original_category_order(self):
+        rows = sorted_countdown_rows({"paper": "–", "bulky": "4", "yellow": "–"})
+        self.assertEqual(
+            [(row.category, row.days) for row in rows],
+            [
+                ("bulky", "4"),
+                ("yellow", "–"),
+                ("residual", "–"),
+                ("paper", "–"),
+                ("organic", "–"),
+            ],
+        )

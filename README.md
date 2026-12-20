@@ -46,6 +46,12 @@ waste. The center label shows days until the next collection in the
 calendar (today is `0`, no known event within 120 days is `–`). The countdown
 does not add bulky waste to the page-1 LED reminder.
 
+Enable **Sort the waste info page by next collection** to show the earliest
+date first. All five positions need the Button+ MQTT discovery IDs for their
+center label, top label and front RGB LED. Sorting changes the name, number
+and color together; it does not bind or move button actions. Entries without
+a known date appear last.
+
 Run the local checks with Python 3.14:
 
 ```sh

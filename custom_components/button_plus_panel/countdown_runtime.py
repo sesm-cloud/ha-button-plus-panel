@@ -1,4 +1,4 @@
-"""Refresh the configured MQTT waste countdown texts."""
+"""Refresh the configured MQTT waste countdown outputs."""
 
 import asyncio
 from datetime import datetime, time, timedelta
@@ -11,8 +11,9 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_change
 from homeassistant.util import dt as dt_util
 
-from .const import COUNTDOWN_OUTPUTS, WASTE_CALENDAR
-from .waste_countdown import countdown_labels
+from .const import COUNTDOWN_OUTPUTS, COUNTDOWN_SORT, WASTE_CALENDAR
+from .countdown_targets import resolve_sorted_targets
+from .waste_countdown import countdown_labels, sorted_countdown_rows
 from .waste_runtime import _pickup_events
 
 _LOGGER = logging.getLogger(__name__)
@@ -22,6 +23,11 @@ _CALENDAR_TIMEOUT = 10
 
 async def async_setup_countdowns(hass, entry):
     """Attach countdown updates to the entry lifetime."""
+    if entry.data.get(COUNTDOWN_SORT):
+        slots = resolve_sorted_targets(er.async_get(hass), entry.data)
+        if slots:
+            _CountdownRuntime(hass, entry, {}, slots).async_start()
+        return
     outputs = {
         category: target
         for category, key in COUNTDOWN_OUTPUTS.items()
@@ -32,10 +38,11 @@ async def async_setup_countdowns(hass, entry):
 
 
 class _CountdownRuntime:
-    def __init__(self, hass, entry, outputs):
+    def __init__(self, hass, entry, outputs, slots=()):
         self.hass = hass
         self.entry = entry
         self.outputs = outputs
+        self.slots = slots
         self.calendar = entry.data.get(WASTE_CALENDAR)
         self.registry = er.async_get(hass)
         self.active = True
@@ -51,7 +58,8 @@ class _CountdownRuntime:
         unload(async_track_time_change(self.hass, self._calendar_changed, minute=0, second=0))
         if self.calendar:
             unload(async_track_state_change_event(self.hass, self.calendar, self._calendar_changed))
-        unload(async_track_state_change_event(self.hass, set(self.outputs.values()), self._text_changed))
+        targets = {target for slot in self.slots for target in slot} if self.slots else set(self.outputs.values())
+        unload(async_track_state_change_event(self.hass, targets, self._output_changed))
         unload(self._stop)
         self._calendar_changed(None)
 
@@ -69,7 +77,7 @@ class _CountdownRuntime:
         return state is not None and state.state != STATE_UNAVAILABLE and not state.attributes.get(ATTR_RESTORED)
 
     @callback
-    def _text_changed(self, event):
+    def _output_changed(self, event):
         old, new = event.data["old_state"], event.data["new_state"]
         if self._available(old) != self._available(new):
             self.reconnected.add(event.data["entity_id"])
@@ -126,31 +134,44 @@ class _CountdownRuntime:
                 for target in self.reconnected:
                     self.sent.pop(target, None)
                 self.reconnected.clear()
-                for category, target in self.outputs.items():
+                for target, domain, service, field, value in self._output_values():
                     if not self.active or self.query_pending:
                         break
-                    await self._write(target, self.labels[category])
+                    await self._write(target, domain, service, field, value)
         finally:
             self.running = False
 
-    async def _write(self, target, label):
+    def _output_values(self):
+        if not self.slots:
+            for category, target in self.outputs.items():
+                yield target, "text", "set_value", "value", self.labels[category]
+            return
+        if resolve_sorted_targets(self.registry, self.entry.data) != self.slots:
+            self.sent.clear()
+            return
+        for (center, top, front), row in zip(self.slots, sorted_countdown_rows(self.labels), strict=True):
+            yield center, "text", "set_value", "value", row.days
+            yield top, "text", "set_value", "value", row.title
+            yield front, "light", "turn_on", "rgb_color", row.color
+
+    async def _write(self, target, domain, service, field, value):
         record = self.registry.async_get(target)
         if (
             record is None
-            or record.domain != "text"
+            or record.domain != domain
             or record.platform != "mqtt"
             or not self._available(self.hass.states.get(target))
         ):
             self.sent.pop(target, None)
             return
-        if self.sent.get(target) == label:
+        if self.sent.get(target) == value:
             return
         try:
             await self.hass.services.async_call(
-                "text", "set_value", {ATTR_ENTITY_ID: target, "value": label}, blocking=True
+                domain, service, {ATTR_ENTITY_ID: target, field: value}, blocking=True
             )
         except (HomeAssistantError, OSError) as err:
             self.sent.pop(target, None)
             _LOGGER.debug("Could not update waste countdown %s: %s", target, err)
         else:
-            self.sent[target] = label
+            self.sent[target] = value

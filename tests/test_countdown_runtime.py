@@ -17,7 +17,7 @@ except ModuleNotFoundError as err:
     raise unittest.SkipTest("Home Assistant is required for the runtime tests") from err
 
 from custom_components.button_plus_panel import countdown_runtime
-from custom_components.button_plus_panel.const import COUNTDOWN_OUTPUTS, DOMAIN, WASTE_CALENDAR
+from custom_components.button_plus_panel.const import COUNTDOWN_OUTPUTS, COUNTDOWN_SORT, DOMAIN, WASTE_CALENDAR
 
 
 class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
@@ -46,19 +46,26 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.failed = False
         self.windows = []
         self.writes = []
+        self.light_writes = []
         self.hass.services.async_register(
             "calendar", "get_events", self._get_events, supports_response=SupportsResponse.ONLY
         )
         self.hass.services.async_register("text", "set_value", self._set_text)
+        self.hass.services.async_register("light", "turn_on", self._turn_on)
         self.targets = {
             category: self._entity(category, platform="template" if category == "organic" else "mqtt")
             for category in COUNTDOWN_OUTPUTS
         }
         self.unload_pending = True
+        self._create_entry()
+        self.addAsyncCleanup(self._unload)
+
+    def _create_entry(self, **data):
         self.entry = config_entries.ConfigEntry(
             data={
                 WASTE_CALENDAR: self.calendar,
                 **{key: self.targets[category] for category, key in COUNTDOWN_OUTPUTS.items()},
+                **data,
             },
             discovery_keys=MappingProxyType({}),
             domain=DOMAIN,
@@ -71,10 +78,9 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
             unique_id=None,
             version=1,
         )
-        self.addAsyncCleanup(self._unload)
 
-    def _entity(self, name, platform):
-        entity_id = er.async_get(self.hass).async_get_or_create("text", platform, name).entity_id
+    def _entity(self, name, platform, domain="text"):
+        entity_id = er.async_get(self.hass).async_get_or_create(domain, platform, name).entity_id
         self.hass.states.async_set(entity_id, "unknown")
         return entity_id
 
@@ -88,6 +94,15 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
         data = call.data
         self.writes.append((data["entity_id"], data["value"]))
         self.hass.states.async_set(data["entity_id"], data["value"])
+
+    async def _turn_on(self, call):
+        data = call.data
+        self.light_writes.append((data["entity_id"], data["rgb_color"]))
+        self.hass.states.async_set(data["entity_id"], "on")
+
+    def _enable_sort(self, slots):
+        self._create_entry(**{COUNTDOWN_SORT: True})
+        self.enterContext(patch.object(countdown_runtime, "resolve_sorted_targets", return_value=slots))
 
     async def _settle(self):
         await asyncio.wait_for(self.hass.async_block_till_done(wait_background_tasks=True), 3)
@@ -147,6 +162,71 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
         await self._settle()
         self.assertEqual(self.writes, [(paper, "1")])
         self.assertEqual(len(self.windows), 1)
+
+    async def test_sorted_slots_reorder_cache_and_repaint_after_reconnect(self):
+        slots = tuple(
+            (self._entity(f"center_{i}", "mqtt"), self._entity(f"top_{i}", "mqtt"),
+             self._entity(f"front_{i}", "mqtt", "light"))
+            for i in range(5)
+        )
+        self._enable_sort(slots)
+        await self._setup()
+
+        self.assertEqual(self.writes, [
+            item
+            for (center, top, _), (days, title) in zip(
+                slots, [("0", "Gelber Sack"), ("1", "Papier"), ("–", "Restmüll"),
+                        ("–", "Bio"), ("–", "Sperrmüll")], strict=True
+            )
+            for item in ((center, days), (top, title))
+        ])
+        self.assertEqual(self.light_writes, [
+            (front, color)
+            for (_, _, front), color in zip(
+                slots, [(255, 255, 0), (0, 0, 255), (255, 255, 255), (255, 128, 0), (255, 0, 0)], strict=True
+            )
+        ])
+        self.writes.clear()
+        self.light_writes.clear()
+
+        tick = self.tick.call_args.args[1]
+        self.now = datetime(2026, 3, 29, tzinfo=self.zone)
+        tick(self.now)
+        await self._settle()
+        self.assertEqual(self.hass.states.get(slots[0][1]).state, "Papier")
+        self.assertEqual(self.hass.states.get(slots[1][0]).state, "119")
+        self.assertEqual(self.hass.states.get(slots[1][1]).state, "Sperrmüll")
+        self.writes.clear()
+        self.light_writes.clear()
+        tick(self.now)
+        await self._settle()
+        self.assertEqual((self.writes, self.light_writes), ([], []))
+
+        for state in ("unavailable", "unknown"):
+            for target in slots[0]:
+                self.hass.states.async_set(target, state)
+            await self._settle()
+        center, top, front = slots[0]
+        self.assertEqual(self.writes, [(center, "0"), (top, "Papier")])
+        self.assertEqual(self.light_writes, [(front, (0, 0, 255))])
+        self.assertEqual(len(self.windows), 3)
+
+        await self._unload()
+        self.writes.clear()
+        self.light_writes.clear()
+        for target in slots[0]:
+            self.hass.states.async_set(target, "unavailable")
+            self.hass.states.async_set(target, "unknown")
+        tick(self.now)
+        await self._settle()
+        self.assertEqual((self.writes, self.light_writes), ([], []))
+        self.assertEqual(len(self.windows), 3)
+
+    async def test_sorted_without_safe_slots_does_not_fall_back_to_fixed_outputs(self):
+        self._enable_sort(None)
+        await self._setup()
+        self.assertEqual((self.windows, self.writes, self.light_writes), ([], [], []))
+        self.tick.assert_not_called()
 
     async def test_calendar_changes_failure_recovery_and_unload(self):
         await self._setup()
