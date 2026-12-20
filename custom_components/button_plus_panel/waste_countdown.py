@@ -8,7 +8,7 @@ from .waste_reminder import RGB, _CATEGORIES, _POSTPONED_SUFFIX
 
 _REMINDER_KEYS = ("yellow", "residual", "paper", "organic")
 _KEYS = (*_REMINDER_KEYS, "bulky")
-_TITLES = ("Gelber Sack", "Restmüll", "Papier", "Bio", "Sperrmüll")
+_TITLES = ("Gelber Sack", "Restmüll", "Papiermüll", "Biomüll", "Sperrmüll")
 _COLORS = {
     **dict(zip(_REMINDER_KEYS, (color for _, color in _CATEGORIES), strict=True)),
     "organic": (0, 255, 0),

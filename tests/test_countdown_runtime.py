@@ -229,7 +229,7 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
             {"start": "2026-03-30", "summary": "Bioabfall"},
         ]
         runtime = await self._setup()
-        self.assertEqual(self.writes, [(title, "Bio"), (value, "2 Tage")])
+        self.assertEqual(self.writes, [(title, "Biomüll"), (value, "2 Tage")])
 
         self.writes.clear()
         self.hass.states.async_set(self.calendar, "on")
@@ -240,7 +240,7 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.now = datetime(2026, 3, 29, tzinfo=self.zone)
         tick(self.now)
         await self._settle()
-        expected = [(title, "Bio"), (value, "1 Tag")]
+        expected = [(title, "Biomüll"), (value, "1 Tag")]
         self.assertEqual(self.writes, expected)
 
         self.writes.clear()
@@ -277,7 +277,7 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.events = [{"start": "2026-03-28", "summary": "Bioabfall"}]
         self.hass.states.async_set(self.calendar, "off")
         await self._settle()
-        self.assertEqual(self.writes, [(title, "Bio"), (value, "0 Tage")])
+        self.assertEqual(self.writes, [(title, "Biomüll"), (value, "0 Tage")])
         self.assertEqual(self.light_writes, [])
 
     def test_countdown_brightness_changes_at_three_days(self):
@@ -297,8 +297,8 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.writes, [
             item
             for (center, top, _), (days, title) in zip(
-                slots, [("0", "Gelber Sack"), ("1", "Papier"), ("–", "Restmüll"),
-                        ("–", "Bio"), ("–", "Sperrmüll")], strict=True
+                slots, [("0", "Gelber Sack"), ("1", "Papiermüll"), ("–", "Restmüll"),
+                        ("–", "Biomüll"), ("–", "Sperrmüll")], strict=True
             )
             for item in ((center, days), (top, title))
         ])
@@ -322,7 +322,7 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.now = datetime(2026, 3, 29, tzinfo=self.zone)
         tick(self.now)
         await self._settle()
-        self.assertEqual(self.hass.states.get(slots[0][1]).state, "Papier")
+        self.assertEqual(self.hass.states.get(slots[0][1]).state, "Papiermüll")
         self.assertEqual(self.hass.states.get(slots[1][0]).state, "119")
         self.assertEqual(self.hass.states.get(slots[1][1]).state, "Sperrmüll")
         self.writes.clear()
@@ -340,7 +340,7 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
                 self.hass.states.async_set(target, state)
             await self._settle()
         center, top, front = slots[0]
-        self.assertEqual(self.writes, [(center, "0"), (top, "Papier")])
+        self.assertEqual(self.writes, [(center, "0"), (top, "Papiermüll")])
         self.assertEqual(self.light_writes, [(front, (0, 0, 255), 64)])
         self.assertEqual(len(self.windows), 2)
 
