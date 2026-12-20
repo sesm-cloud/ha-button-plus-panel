@@ -55,6 +55,11 @@ and color together; it does not bind or move button actions. Entries without
 a known date appear last. Page-2 front LEDs use half brightness when the
 pickup is more than three days away or no date is known.
 
+Both pages refresh when a default-schema Button+ reports `online` on its
+availability topic. A periodic refresh also restores unchanged display
+values when a device does not report availability. Neither refresh replays
+button actions or stores a last-known security status on the broker.
+
 Run the local checks with Python 3.14:
 
 ```sh

@@ -1,5 +1,6 @@
 """Bridge Home Assistant state to the existing Button+ MQTT text entities."""
 
+import asyncio
 import logging
 
 from homeassistant.core import callback
@@ -46,6 +47,7 @@ class DisplaySync:
         self.outputs = {self.data[key] for key in DISPLAY_OUTPUTS if key in self.data}
         self.sent = {}
         self.active = True
+        self._sync_lock = asyncio.Lock()
         self.debouncer = Debouncer(
             hass, _LOGGER, cooldown=0.25, immediate=False, function=self._async_sync
         )
@@ -59,9 +61,8 @@ class DisplaySync:
         self.entry.async_on_unload(
             async_track_state_change_event(self.hass, sources | self.outputs, self._async_changed)
         )
-        midnight = {} if CLOCK_OUTPUT in self.data else {"hour": 0, "minute": 0}
         self.entry.async_on_unload(
-            async_track_time_change(self.hass, self._async_tick, second=0, **midnight)
+            async_track_time_change(self.hass, self._async_tick, second=0)
         )
         self.entry.async_on_unload(self._async_stop)
         self.entry.async_create_background_task(
@@ -84,7 +85,11 @@ class DisplaySync:
         await self.debouncer.async_call()
 
     async def _async_tick(self, _now):
-        await self.debouncer.async_call()
+        await self.async_repaint()
+
+    async def async_repaint(self):
+        """Resend all display lines from current Home Assistant state."""
+        await self._async_sync(force=True)
 
     def _state(self, entity_id):
         return self.hass.states.get(entity_id) if entity_id else None
@@ -115,7 +120,14 @@ class DisplaySync:
         except ValueError:
             return ()
 
-    async def _async_sync(self):
+    async def _async_sync(self, *, force=False):
+        if not self.active:
+            return
+        async with self._sync_lock:
+            if self.active:
+                await self._async_render(force=force)
+
+    async def _async_render(self, *, force):
         sensors = []
         for entity_id in self.data.get(ALARM_SENSORS, ()):
             state = self._state(entity_id)
@@ -158,9 +170,9 @@ class DisplaySync:
         for key, line in writes.items():
             if not self.active:
                 return
-            await self._async_write(self.data[key], line)
+            await self._async_write(self.data[key], line, force=force)
 
-    async def _async_write(self, entity_id, line):
+    async def _async_write(self, entity_id, line, *, force):
         state = self._state(entity_id)
         registry_entry = self.registry.async_get(entity_id)
         if (
@@ -174,7 +186,7 @@ class DisplaySync:
         limit = state.attributes.get("max", 255)
         if isinstance(limit, int) and 0 < limit < len(line):
             line = line[: limit - 1] + "…"
-        if self.sent.get(entity_id) == line:
+        if not force and self.sent.get(entity_id) == line:
             return
         try:
             await self.hass.services.async_call(

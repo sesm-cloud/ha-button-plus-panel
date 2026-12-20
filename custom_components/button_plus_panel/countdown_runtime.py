@@ -28,19 +28,23 @@ def _countdown_brightness(days):
 
 
 async def async_setup_countdowns(hass, entry):
-    """Attach countdown updates to the entry lifetime."""
+    """Attach countdown updates and return the runtime when configured."""
     if entry.data.get(COUNTDOWN_SORT):
         slots = resolve_sorted_targets(er.async_get(hass), entry.data)
-        if slots:
-            _CountdownRuntime(hass, entry, {}, slots).async_start()
-        return
-    outputs = {
-        category: target
-        for category, key in COUNTDOWN_OUTPUTS.items()
-        if (target := entry.data.get(key))
-    }
-    if outputs:
-        _CountdownRuntime(hass, entry, outputs).async_start()
+        if not slots:
+            return None
+        runtime = _CountdownRuntime(hass, entry, {}, slots)
+    else:
+        outputs = {
+            category: target
+            for category, key in COUNTDOWN_OUTPUTS.items()
+            if (target := entry.data.get(key))
+        }
+        if not outputs:
+            return None
+        runtime = _CountdownRuntime(hass, entry, outputs)
+    runtime.async_start()
+    return runtime
 
 
 class _CountdownRuntime:
@@ -52,16 +56,18 @@ class _CountdownRuntime:
         self.calendar = entry.data.get(WASTE_CALENDAR)
         self.registry = er.async_get(hass)
         self.active = True
-        self.running = False
+        self.refresh_task = None
         self.query_pending = False
+        self.repaint_pending = False
         self.reconnected = set()
         self.labels = {}
+        self.labels_date = None
         self.sent = {}
 
     @callback
     def async_start(self):
         unload = self.entry.async_on_unload
-        unload(async_track_time_change(self.hass, self._calendar_changed, minute=0, second=0))
+        unload(async_track_time_change(self.hass, self._clock_changed, second=0))
         if self.calendar:
             unload(async_track_state_change_event(self.hass, self.calendar, self._calendar_changed))
         targets = {target for slot in self.slots for target in slot} if self.slots else set(self.outputs.values())
@@ -78,6 +84,23 @@ class _CountdownRuntime:
         self.query_pending = True
         self._schedule()
 
+    @callback
+    def _clock_changed(self, now):
+        if not self.active:
+            return
+        if now.minute == 0:
+            self.query_pending = True
+        self.repaint_pending = True
+        self._schedule()
+
+    async def async_repaint(self):
+        """Replay the current countdowns without requesting calendar events."""
+        if not self.active:
+            return
+        self.repaint_pending = True
+        self._schedule()
+        await asyncio.shield(self.refresh_task)
+
     @staticmethod
     def _available(state):
         return state is not None and state.state != STATE_UNAVAILABLE and not state.attributes.get(ATTR_RESTORED)
@@ -91,10 +114,9 @@ class _CountdownRuntime:
 
     @callback
     def _schedule(self):
-        if self.active and not self.running:
-            self.running = True
-            self.entry.async_create_background_task(
-                self.hass, self._refresh(), "button_plus_panel_countdown_refresh"
+        if self.active and self.refresh_task is None:
+            self.refresh_task = self.entry.async_create_background_task(
+                self.hass, self._refresh(), "button_plus_panel_countdown_refresh", eager_start=False
             )
 
     def _calendar_available(self):
@@ -128,7 +150,7 @@ class _CountdownRuntime:
 
     async def _refresh(self):
         try:
-            while self.active and (self.query_pending or self.reconnected):
+            while self.active and (self.query_pending or self.repaint_pending or self.reconnected):
                 if self.query_pending:
                     self.query_pending = False
                     now = dt_util.now()
@@ -137,15 +159,21 @@ class _CountdownRuntime:
                         self.query_pending = True
                         continue
                     self.labels = countdown_labels(now.date(), events)
+                    self.labels_date = now.date()
+                if self.repaint_pending:
+                    self.sent.clear()
+                    self.repaint_pending = False
                 for target in self.reconnected:
                     self.sent.pop(target, None)
                 self.reconnected.clear()
+                if self.labels_date != dt_util.now().date():
+                    continue
                 for target, domain, service, settings in self._output_values():
-                    if not self.active or self.query_pending:
+                    if not self.active or self.query_pending or self.labels_date != dt_util.now().date():
                         break
                     await self._write(target, domain, service, settings)
         finally:
-            self.running = False
+            self.refresh_task = None
 
     def _output_values(self):
         if not self.slots:

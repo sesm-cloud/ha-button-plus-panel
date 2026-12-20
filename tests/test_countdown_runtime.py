@@ -108,8 +108,9 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.wait_for(self.hass.async_block_till_done(wait_background_tasks=True), 3)
 
     async def _setup(self):
-        await countdown_runtime.async_setup_countdowns(self.hass, self.entry)
+        runtime = await countdown_runtime.async_setup_countdowns(self.hass, self.entry)
         await self._settle()
+        return runtime
 
     async def _unload(self):
         if self.unload_pending:
@@ -130,9 +131,9 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
             self.targets["residual"]: "–",
             self.targets["bulky"]: "–",
         })
-        self.assertEqual(self.tick.call_args.kwargs, {"minute": 0, "second": 0})
+        self.assertEqual(self.tick.call_args.kwargs, {"second": 0})
 
-    async def test_midnight_and_hourly_refresh_only_write_changes(self):
+    async def test_midnight_and_hourly_refresh_repaint_current_labels(self):
         await self._setup()
         self.writes.clear()
         tick = self.tick.call_args.args[1]
@@ -142,14 +143,56 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(dict(self.writes), {
             self.targets["yellow"]: "–",
             self.targets["paper"]: "0",
+            self.targets["residual"]: "–",
             self.targets["bulky"]: "119",
         })
+        expected = self.writes.copy()
         self.writes.clear()
         self.now = self.now.replace(hour=1)
         tick(self.now)
         await self._settle()
         self.assertEqual(len(self.windows), 3)
+        self.assertEqual(self.writes, expected)
+
+    async def test_forced_and_minute_repaint_reuse_labels_but_not_after_midnight(self):
+        runtime = await self._setup()
+        expected = self.writes.copy()
+        self.writes.clear()
+        await runtime.async_repaint()
+        self.assertEqual(self.writes, expected)
+        self.writes.clear()
+        tick = self.tick.call_args.args[1]
+        self.now = self.now.replace(minute=1)
+        tick(self.now)
+        await self._settle()
+        self.assertEqual(self.writes, expected)
+        self.writes.clear()
+        self.now = datetime(2026, 3, 29, tzinfo=self.zone)
+        await runtime.async_repaint()
         self.assertEqual(self.writes, [])
+        self.assertEqual(len(self.windows), 1)
+
+    async def test_force_during_write_replays_after_inflight_cache_update(self):
+        started = asyncio.Event()
+        release = asyncio.Event()
+
+        async def set_text(call):
+            if not started.is_set():
+                started.set()
+                await release.wait()
+            await self._set_text(call)
+
+        self.hass.services.async_register("text", "set_value", set_text)
+        runtime = await countdown_runtime.async_setup_countdowns(self.hass, self.entry)
+        await asyncio.wait_for(started.wait(), 3)
+        repaint = asyncio.create_task(runtime.async_repaint())
+        await asyncio.sleep(0)
+        self.assertFalse(repaint.done())
+        release.set()
+        await asyncio.wait_for(repaint, 3)
+        self.assertEqual(self.writes, self.writes[:4] * 2)
+        self.assertEqual(len(self.writes), 8)
+        self.assertEqual(len(self.windows), 1)
 
     async def test_text_reconnect_resends_only_affected_output_without_query(self):
         await self._setup()
@@ -175,7 +218,7 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
             for i in range(5)
         )
         self._enable_sort(slots)
-        await self._setup()
+        runtime = await self._setup()
 
         self.assertEqual(self.writes, [
             item
@@ -192,6 +235,12 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
                 [64, 64, 32, 32, 32], strict=True
             )
         ])
+        expected = (self.writes.copy(), self.light_writes.copy())
+        self.writes.clear()
+        self.light_writes.clear()
+        await runtime.async_repaint()
+        self.assertEqual((self.writes, self.light_writes), expected)
+        self.assertEqual(len(self.windows), 1)
         self.writes.clear()
         self.light_writes.clear()
 
@@ -204,9 +253,13 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.hass.states.get(slots[1][1]).state, "Sperrmüll")
         self.writes.clear()
         self.light_writes.clear()
+        self.now = self.now.replace(minute=1)
         tick(self.now)
         await self._settle()
-        self.assertEqual((self.writes, self.light_writes), ([], []))
+        self.assertEqual((len(self.writes), len(self.light_writes)), (10, 5))
+        self.assertEqual(len(self.windows), 2)
+        self.writes.clear()
+        self.light_writes.clear()
 
         for state in ("unavailable", "unknown"):
             for target in slots[0]:
@@ -215,7 +268,7 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
         center, top, front = slots[0]
         self.assertEqual(self.writes, [(center, "0"), (top, "Papier")])
         self.assertEqual(self.light_writes, [(front, (0, 0, 255), 64)])
-        self.assertEqual(len(self.windows), 3)
+        self.assertEqual(len(self.windows), 2)
 
         await self._unload()
         self.writes.clear()
@@ -224,13 +277,14 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
             self.hass.states.async_set(target, "unavailable")
             self.hass.states.async_set(target, "unknown")
         tick(self.now)
+        await runtime.async_repaint()
         await self._settle()
         self.assertEqual((self.writes, self.light_writes), ([], []))
-        self.assertEqual(len(self.windows), 3)
+        self.assertEqual(len(self.windows), 2)
 
     async def test_sorted_without_safe_slots_does_not_fall_back_to_fixed_outputs(self):
         self._enable_sort(None)
-        await self._setup()
+        self.assertIsNone(await self._setup())
         self.assertEqual((self.windows, self.writes, self.light_writes), ([], [], []))
         self.tick.assert_not_called()
 
