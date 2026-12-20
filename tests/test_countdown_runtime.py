@@ -17,7 +17,14 @@ except ModuleNotFoundError as err:
     raise unittest.SkipTest("Home Assistant is required for the runtime tests") from err
 
 from custom_components.button_plus_panel import countdown_runtime
-from custom_components.button_plus_panel.const import COUNTDOWN_OUTPUTS, COUNTDOWN_SORT, DOMAIN, WASTE_CALENDAR
+from custom_components.button_plus_panel.const import (
+    COUNTDOWN_OUTPUTS,
+    COUNTDOWN_SORT,
+    DOMAIN,
+    WASTE_CALENDAR,
+    WASTE_PREVIEW_TITLE,
+    WASTE_PREVIEW_VALUE,
+)
 
 
 class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
@@ -100,8 +107,8 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.light_writes.append((data["entity_id"], data["rgb_color"], data["brightness"]))
         self.hass.states.async_set(data["entity_id"], "on")
 
-    def _enable_sort(self, slots):
-        self._create_entry(**{COUNTDOWN_SORT: True})
+    def _enable_sort(self, slots, **data):
+        self._create_entry(**{COUNTDOWN_SORT: True, **data})
         self.enterContext(patch.object(countdown_runtime, "resolve_sorted_targets", return_value=slots))
 
     async def _settle(self):
@@ -205,6 +212,73 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
         await self._settle()
         self.assertEqual(self.writes, [(paper, "1")])
         self.assertEqual(len(self.windows), 1)
+
+    def _preview_options(self):
+        return {
+            WASTE_PREVIEW_TITLE: self._entity("preview_title", "mqtt"),
+            WASTE_PREVIEW_VALUE: self._entity("preview_value", "mqtt"),
+        }
+
+    async def test_preview_without_fixed_outputs_updates_countdown_and_repaints(self):
+        preview = self._preview_options()
+        title, value = preview.values()
+        self._create_entry(**{key: None for key in COUNTDOWN_OUTPUTS.values()}, **preview)
+        self.events = [
+            {"start": "2026-03-28", "summary": "Sperrmüll"},
+            {"start": "2026-04-04", "summary": "Papier"},
+            {"start": "2026-03-30", "summary": "Bioabfall"},
+        ]
+        runtime = await self._setup()
+        self.assertEqual(self.writes, [(title, "Bio"), (value, "2 Tage")])
+
+        self.writes.clear()
+        self.hass.states.async_set(self.calendar, "on")
+        await self._settle()
+        self.assertEqual(self.writes, [])
+
+        tick = self.tick.call_args.args[1]
+        self.now = datetime(2026, 3, 29, tzinfo=self.zone)
+        tick(self.now)
+        await self._settle()
+        expected = [(title, "Bio"), (value, "1 Tag")]
+        self.assertEqual(self.writes, expected)
+
+        self.writes.clear()
+        self.now = self.now.replace(minute=1)
+        tick(self.now)
+        await self._settle()
+        self.assertEqual(self.writes, expected)
+        self.writes.clear()
+        await runtime.async_repaint()
+        self.assertEqual(self.writes, expected)
+
+        self.writes.clear()
+        for state in ("unavailable", "unknown"):
+            self.hass.states.async_set(value, state)
+            await self._settle()
+        self.assertEqual(self.writes, [(value, "1 Tag")])
+        self.assertEqual(len(self.windows), 3)
+        self.assertEqual(self.light_writes, [])
+
+    async def test_preview_with_sorted_mode_but_no_slots_falls_back_without_regular_pickup(self):
+        preview = self._preview_options()
+        title, value = preview.values()
+        self._enable_sort(None, **preview)
+        self.events = [{"start": "2026-03-28", "summary": "Sperrmüll"}]
+        await self._setup()
+        self.assertEqual(self.writes, [(title, "Info / Müll"), (value, "–")])
+
+        self.writes.clear()
+        self.events = []
+        self.hass.states.async_set(self.calendar, "on")
+        await self._settle()
+        self.assertEqual(self.writes, [])
+
+        self.events = [{"start": "2026-03-28", "summary": "Bioabfall"}]
+        self.hass.states.async_set(self.calendar, "off")
+        await self._settle()
+        self.assertEqual(self.writes, [(title, "Bio"), (value, "0 Tage")])
+        self.assertEqual(self.light_writes, [])
 
     def test_countdown_brightness_changes_at_three_days(self):
         for days, expected in (("0", 64), ("3", 64), ("4", 32), ("100", 32), ("–", 32)):

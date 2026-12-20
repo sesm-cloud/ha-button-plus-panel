@@ -26,7 +26,9 @@
           "countdown_paper": "Days until paper collection",
           "countdown_organic": "Days until organic waste collection",
           "countdown_bulky": "Days until bulky waste collection",
-          "countdown_sort": "Sort the waste info page by next collection"
+          "countdown_sort": "Sort the waste info page by next collection",
+          "waste_preview_title": "Home page: info button top label",
+          "waste_preview_value": "Home page: days left on the info button"
         }
       },
       "reconfigure": {
@@ -54,7 +56,9 @@
           "countdown_paper": "Days until paper collection",
           "countdown_organic": "Days until organic waste collection",
           "countdown_bulky": "Days until bulky waste collection",
-          "countdown_sort": "Sort the waste info page by next collection"
+          "countdown_sort": "Sort the waste info page by next collection",
+          "waste_preview_title": "Home page: info button top label",
+          "waste_preview_value": "Home page: days left on the info button"
         }
       }
     },
@@ -69,7 +73,8 @@
       "clock_required": "Choose a temperature output or the combined clock display.",
       "temperature_sensor_required": "Choose the temperature sensor for the separate field.",
       "countdown_calendar_required": "Choose a waste collection calendar for the countdowns.",
-      "countdown_sort_targets": "Sorting requires an MQTT center label, top label and front RGB LED for each of the five page-two buttons."
+      "countdown_sort_targets": "Sorting requires an MQTT center label, top label and front RGB LED for each of the five page-two buttons.",
+      "waste_preview_pair_required": "Select both display fields for the info button."
     },
     "abort": {
       "reconfigure_successful": "The panel configuration was updated."

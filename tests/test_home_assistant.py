@@ -28,6 +28,8 @@ from custom_components.button_plus_panel.const import (
     WASTE_BUTTON,
     WASTE_CALENDAR,
     WASTE_LED,
+    WASTE_PREVIEW_TITLE,
+    WASTE_PREVIEW_VALUE,
 )
 
 
@@ -106,6 +108,22 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(errors["base"], "duplicate_output")
         target = er.async_get(self.hass).async_get_or_create("text", "mqtt", key)
         data.update({key: target.entity_id, WASTE_CALENDAR: "calendar.waste_test"})
+        self.assertEqual((await flow.async_step_user(data))["type"], FlowResultType.CREATE_ENTRY)
+
+    async def test_waste_preview_requires_two_distinct_mqtt_outputs_and_calendar(self):
+        flow = ButtonPlusPanelConfigFlow()
+        flow.hass = self.hass
+        flow.context = {"source": config_entries.SOURCE_USER}
+        registry = er.async_get(self.hass)
+        title = registry.async_get_or_create("text", "mqtt", WASTE_PREVIEW_TITLE).entity_id
+        data = {**self.data, WASTE_PREVIEW_TITLE: title}
+        errors = (await flow.async_step_user(data))["errors"]
+        self.assertEqual(errors[WASTE_CALENDAR], "countdown_calendar_required")
+        self.assertEqual(errors[WASTE_PREVIEW_VALUE], "waste_preview_pair_required")
+        data.update({WASTE_CALENDAR: "calendar.waste_test", WASTE_PREVIEW_VALUE: title})
+        self.assertEqual((await flow.async_step_user(data))["errors"]["base"], "duplicate_output")
+        value = registry.async_get_or_create("text", "mqtt", WASTE_PREVIEW_VALUE).entity_id
+        data[WASTE_PREVIEW_VALUE] = value
         self.assertEqual((await flow.async_step_user(data))["type"], FlowResultType.CREATE_ENTRY)
 
     async def test_setup_state_change_reconnect_and_unload(self):

@@ -11,7 +11,13 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_change
 from homeassistant.util import dt as dt_util
 
-from .const import COUNTDOWN_OUTPUTS, COUNTDOWN_SORT, WASTE_CALENDAR
+from .const import (
+    COUNTDOWN_OUTPUTS,
+    COUNTDOWN_SORT,
+    WASTE_CALENDAR,
+    WASTE_PREVIEW_TITLE,
+    WASTE_PREVIEW_VALUE,
+)
 from .countdown_targets import resolve_sorted_targets
 from .waste_countdown import countdown_labels, sorted_countdown_rows
 from .waste_runtime import _pickup_events
@@ -29,30 +35,33 @@ def _countdown_brightness(days):
 
 async def async_setup_countdowns(hass, entry):
     """Attach countdown updates and return the runtime when configured."""
+    outputs = {}
+    slots = ()
+    title = entry.data.get(WASTE_PREVIEW_TITLE)
+    value = entry.data.get(WASTE_PREVIEW_VALUE)
+    preview = (title, value) if title and value else ()
     if entry.data.get(COUNTDOWN_SORT):
-        slots = resolve_sorted_targets(er.async_get(hass), entry.data)
-        if not slots:
-            return None
-        runtime = _CountdownRuntime(hass, entry, {}, slots)
+        slots = resolve_sorted_targets(er.async_get(hass), entry.data) or ()
     else:
         outputs = {
             category: target
             for category, key in COUNTDOWN_OUTPUTS.items()
             if (target := entry.data.get(key))
         }
-        if not outputs:
-            return None
-        runtime = _CountdownRuntime(hass, entry, outputs)
+    if not (outputs or slots or preview):
+        return None
+    runtime = _CountdownRuntime(hass, entry, outputs, slots, preview)
     runtime.async_start()
     return runtime
 
 
 class _CountdownRuntime:
-    def __init__(self, hass, entry, outputs, slots=()):
+    def __init__(self, hass, entry, outputs, slots=(), preview=()):
         self.hass = hass
         self.entry = entry
         self.outputs = outputs
         self.slots = slots
+        self.preview = preview
         self.calendar = entry.data.get(WASTE_CALENDAR)
         self.registry = er.async_get(hass)
         self.active = True
@@ -71,6 +80,7 @@ class _CountdownRuntime:
         if self.calendar:
             unload(async_track_state_change_event(self.hass, self.calendar, self._calendar_changed))
         targets = {target for slot in self.slots for target in slot} if self.slots else set(self.outputs.values())
+        targets.update(self.preview)
         unload(async_track_state_change_event(self.hass, targets, self._output_changed))
         unload(self._stop)
         self._calendar_changed(None)
@@ -176,12 +186,27 @@ class _CountdownRuntime:
             self.refresh_task = None
 
     def _output_values(self):
+        if self.preview:
+            row = next(
+                (
+                    row
+                    for row in sorted_countdown_rows(self.labels)
+                    if row.category != "bulky" and row.days.isdecimal()
+                ),
+                None,
+            )
+            title = row.title if row else "Info / Müll"
+            value = ("1 Tag" if row.days == "1" else f"{row.days} Tage") if row else "–"
+            yield self.preview[0], "text", "set_value", {"value": title}
+            yield self.preview[1], "text", "set_value", {"value": value}
         if not self.slots:
             for category, target in self.outputs.items():
                 yield target, "text", "set_value", {"value": self.labels[category]}
             return
         if resolve_sorted_targets(self.registry, self.entry.data) != self.slots:
-            self.sent.clear()
+            for slot in self.slots:
+                for target in slot:
+                    self.sent.pop(target, None)
             return
         for (center, top, front), row in zip(self.slots, sorted_countdown_rows(self.labels), strict=True):
             yield center, "text", "set_value", {"value": row.days}

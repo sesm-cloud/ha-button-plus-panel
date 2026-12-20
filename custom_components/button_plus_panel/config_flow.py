@@ -26,6 +26,7 @@ from .const import (
     WASTE_BUTTON,
     WASTE_CALENDAR,
     WASTE_LED,
+    WASTE_PREVIEW_OUTPUTS,
     WASTE_WALL_LED,
 )
 from .countdown_targets import resolve_sorted_targets
@@ -57,6 +58,7 @@ SCHEMA = vol.Schema(
         vol.Optional(TEMPERATURE_OUTPUT): _entity("text"),
         **{vol.Optional(key): _entity("text") for key in COUNTDOWN_OUTPUTS.values()},
         vol.Optional(COUNTDOWN_SORT): BooleanSelector(),
+        **{vol.Optional(key): _entity("text") for key in WASTE_PREVIEW_OUTPUTS},
     }
 )
 _WASTE_ENTITIES = {
@@ -106,11 +108,19 @@ class ButtonPlusPanelConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if TEMPERATURE_OUTPUT in user_input and TEMPERATURE_SENSOR not in user_input:
                 errors[TEMPERATURE_SENSOR] = "temperature_sensor_required"
             if not user_input.get(WASTE_CALENDAR) and any(
-                key in configured for key in COUNTDOWN_OUTPUTS.values()
+                key in configured for key in (*COUNTDOWN_OUTPUTS.values(), *WASTE_PREVIEW_OUTPUTS)
             ):
                 errors[WASTE_CALENDAR] = "countdown_calendar_required"
-            if user_input.get(COUNTDOWN_SORT) and resolve_sorted_targets(registry, user_input) is None:
-                errors[COUNTDOWN_SORT] = "countdown_sort_targets"
+            preview = set(configured) & set(WASTE_PREVIEW_OUTPUTS)
+            for key in WASTE_PREVIEW_OUTPUTS:
+                if preview and key not in preview:
+                    errors[key] = "waste_preview_pair_required"
+            if user_input.get(COUNTDOWN_SORT):
+                slots = resolve_sorted_targets(registry, user_input)
+                if slots is None:
+                    errors[COUNTDOWN_SORT] = "countdown_sort_targets"
+                elif any(configured[key] in {top for _, top, _ in slots} for key in preview):
+                    errors["base"] = "duplicate_output"
             for key, entity_id in configured.items():
                 target = registry.async_get(entity_id)
                 if target is None or target.platform != "mqtt" or target.domain != "text":

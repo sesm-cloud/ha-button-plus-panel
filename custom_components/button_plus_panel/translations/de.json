@@ -26,7 +26,9 @@
           "countdown_paper": "Resttage: Papier",
           "countdown_organic": "Resttage: Bio",
           "countdown_bulky": "Resttage: Sperrmüll",
-          "countdown_sort": "Müll-Infoseite nach dem nächsten Termin sortieren"
+          "countdown_sort": "Müll-Infoseite nach dem nächsten Termin sortieren",
+          "waste_preview_title": "Startseite: oberes Label der Info-Taste",
+          "waste_preview_value": "Startseite: Resttage auf der Info-Taste"
         }
       },
       "reconfigure": {
@@ -54,7 +56,9 @@
           "countdown_paper": "Resttage: Papier",
           "countdown_organic": "Resttage: Bio",
           "countdown_bulky": "Resttage: Sperrmüll",
-          "countdown_sort": "Müll-Infoseite nach dem nächsten Termin sortieren"
+          "countdown_sort": "Müll-Infoseite nach dem nächsten Termin sortieren",
+          "waste_preview_title": "Startseite: oberes Label der Info-Taste",
+          "waste_preview_value": "Startseite: Resttage auf der Info-Taste"
         }
       }
     },
@@ -69,7 +73,8 @@
       "clock_required": "Wähle auch ein Anzeigefeld für die Temperatur oder die gemeinsame Anzeige.",
       "temperature_sensor_required": "Wähle den Temperatursensor für das separate Feld.",
       "countdown_calendar_required": "Wähle für die Resttage-Anzeige einen Abfallkalender.",
-      "countdown_sort_targets": "Für die Sortierung brauchen alle fünf Tasten auf Seite 2 jeweils ein MQTT-Mittellabel, ein oberes Label und eine RGB-Front-LED."
+      "countdown_sort_targets": "Für die Sortierung brauchen alle fünf Tasten auf Seite 2 jeweils ein MQTT-Mittellabel, ein oberes Label und eine RGB-Front-LED.",
+      "waste_preview_pair_required": "Wähle für die Info-Taste beide Anzeigefelder."
     },
     "abort": {
       "reconfigure_successful": "Die Panelkonfiguration wurde aktualisiert."

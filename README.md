@@ -60,6 +60,11 @@ availability topic. A periodic refresh also restores unchanged display
 values when a device does not report availability. Neither refresh replays
 button actions or stores a last-known security status on the broker.
 
+Optionally select the info button's MQTT top and center labels to show the
+next regular collection on the home page (for example `Bio` and `2 Tage`).
+Bulky waste remains on page 2. This only changes the labels: short press,
+long press and the evening reminder continue to work as before.
+
 Run the local checks with Python 3.14:
 
 ```sh
