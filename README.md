@@ -25,8 +25,10 @@ After installation, choose Button+ Panel under **Settings → Devices & services
 Select three distinct MQTT-discovered Button+ display **value** entities: House,
 Safety, and Waste / Modes. Configure the labels and placement of those items in
 the Button+ itself. For the two-page layout, put Waste / Modes on page 2 and
-select a fourth display value for the clock and optional outside temperature
-on page 1. Sources and outputs can be changed through **Reconfigure**.
+select a fourth display value for the clock on page 1. To put the clock and
+outside temperature side by side, use a fifth display value for temperature.
+If you don't choose a separate temperature output, the clock field can still
+show both values. Sources and outputs can be changed through **Reconfigure**.
 
 For the optional reminder, select the waste calendar, an MQTT event entity for
 the Info button and the corresponding MQTT RGB LED. An optional wall LED
@@ -41,7 +43,7 @@ On page 2, the five optional countdown fields can write to the center labels
 of individual MQTT-discovered buttons. Put the waste type in each button's
 static top label, without binding any actions to those page-2 buttons. The
 front LEDs can be configured separately as color markers: yellow for
-packaging, white for residual waste, blue for paper and orange for organic
+packaging, white for residual waste, blue for paper and green for organic
 waste. The center label shows days until the next collection in the
 calendar (today is `0`, no known event within 120 days is `–`). The countdown
 does not add bulky waste to the page-1 LED reminder.

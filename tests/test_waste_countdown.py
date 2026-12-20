@@ -77,7 +77,7 @@ class WasteCountdownTests(unittest.TestCase):
                 CountdownRow("bulky", "Sperrmüll", "0", (255, 0, 0)),
                 CountdownRow("yellow", "Gelber Sack", "2", (255, 255, 0)),
                 CountdownRow("residual", "Restmüll", "2", (255, 255, 255)),
-                CountdownRow("organic", "Bio", "10", (255, 128, 0)),
+                CountdownRow("organic", "Bio", "10", (0, 255, 0)),
                 CountdownRow("paper", "Papier", "–", (0, 0, 255)),
             ],
         )

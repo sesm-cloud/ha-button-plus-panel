@@ -188,7 +188,7 @@ class CountdownRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.light_writes, [
             (front, color, brightness)
             for (_, _, front), color, brightness in zip(
-                slots, [(255, 255, 0), (0, 0, 255), (255, 255, 255), (255, 128, 0), (255, 0, 0)],
+                slots, [(255, 255, 0), (0, 0, 255), (255, 255, 255), (0, 255, 0), (255, 0, 0)],
                 [64, 64, 32, 32, 32], strict=True
             )
         ])

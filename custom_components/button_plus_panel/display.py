@@ -18,16 +18,17 @@ from .const import (
     CLOCK_OUTPUT,
     CONTACTS,
     DELIVERY_MODE,
+    DISPLAY_OUTPUTS,
     HOUSE_OUTPUT,
     INFO_OUTPUT,
-    OUTPUTS,
     PRESENCE_MODE,
     SAFETY_OUTPUT,
+    TEMPERATURE_OUTPUT,
     TEMPERATURE_SENSOR,
     WASTE_CALENDAR,
 )
 from .presentation import SafetySource, build_page
-from .text_format import clock_line, display_lines
+from .text_format import clock_line, display_lines, temperature_line
 
 _LOGGER = logging.getLogger(__name__)
 _MISSING = {"unknown", "unavailable"}
@@ -42,7 +43,7 @@ class DisplaySync:
         self.entry = entry
         self.data = entry.data
         self.registry = er.async_get(hass)
-        self.outputs = {self.data[key] for key in (*OUTPUTS, CLOCK_OUTPUT) if key in self.data}
+        self.outputs = {self.data[key] for key in DISPLAY_OUTPUTS if key in self.data}
         self.sent = {}
         self.active = True
         self.debouncer = Debouncer(
@@ -142,13 +143,17 @@ class DisplaySync:
             bool(self.data.get(WASTE_CALENDAR)),
         )
         writes = dict(zip((HOUSE_OUTPUT, SAFETY_OUTPUT, INFO_OUTPUT), lines, strict=True))
+        sensor = self._state(self.data.get(TEMPERATURE_SENSOR))
+        temperature = sensor.state if sensor else None
+        unit = sensor.attributes.get("unit_of_measurement") if sensor else None
+        if TEMPERATURE_OUTPUT in self.data:
+            writes[TEMPERATURE_OUTPUT] = temperature_line(temperature, unit)
         if CLOCK_OUTPUT in self.data:
-            sensor = self._state(self.data.get(TEMPERATURE_SENSOR))
             writes[CLOCK_OUTPUT] = clock_line(
                 now,
-                sensor.state if sensor else None,
-                sensor.attributes.get("unit_of_measurement") if sensor else None,
-                show_temperature=TEMPERATURE_SENSOR in self.data,
+                temperature,
+                unit,
+                show_temperature=TEMPERATURE_SENSOR in self.data and TEMPERATURE_OUTPUT not in self.data,
             )
         for key, line in writes.items():
             if not self.active:

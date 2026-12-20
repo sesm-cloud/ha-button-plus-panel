@@ -9,7 +9,11 @@ from .waste_reminder import RGB, _CATEGORIES, _POSTPONED_SUFFIX
 _REMINDER_KEYS = ("yellow", "residual", "paper", "organic")
 _KEYS = (*_REMINDER_KEYS, "bulky")
 _TITLES = ("Gelber Sack", "Restmüll", "Papier", "Bio", "Sperrmüll")
-_COLORS = (*(color for _, color in _CATEGORIES), (255, 0, 0))
+_COLORS = {
+    **dict(zip(_REMINDER_KEYS, (color for _, color in _CATEGORIES), strict=True)),
+    "organic": (0, 255, 0),
+    "bulky": (255, 0, 0),
+}
 _MISSING = "–"
 _KEY_BY_TITLE = {
     alias: key
@@ -46,8 +50,8 @@ def countdown_labels(
 def sorted_countdown_rows(labels: Mapping[str, str]) -> list[CountdownRow]:
     """Sort countdown labels numerically, preserving category order for ties."""
     rows = [
-        CountdownRow(key, title, labels.get(key, _MISSING), color)
-        for key, title, color in zip(_KEYS, _TITLES, _COLORS, strict=True)
+        CountdownRow(key, title, labels.get(key, _MISSING), _COLORS[key])
+        for key, title in zip(_KEYS, _TITLES, strict=True)
     ]
     return sorted(
         rows,

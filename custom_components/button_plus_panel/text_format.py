@@ -8,13 +8,18 @@ def clock_line(now, temperature, unit, *, show_temperature):
     clock = now.strftime("%H:%M")
     if not show_temperature:
         return clock
+    return f"{clock} · {temperature_line(temperature, unit, missing='–')}"
+
+
+def temperature_line(temperature, unit, *, missing="-"):
+    """Render a rounded temperature without a clock or separator."""
     try:
         value = float(temperature)
     except (TypeError, ValueError):
         value = math.nan
     if not math.isfinite(value) or unit not in ("°C", "°F", "K"):
-        return f"{clock} · –"
-    return f"{clock} · {round(value)} {unit}"
+        return missing
+    return f"{round(value)} {unit}"
 
 
 def display_lines(page, has_safety, has_waste):

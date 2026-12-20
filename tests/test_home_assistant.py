@@ -24,6 +24,7 @@ from custom_components.button_plus_panel.const import (
     OUTPUTS,
     PAGE_CONTROL,
     TEMPERATURE_SENSOR,
+    TEMPERATURE_OUTPUT,
     WASTE_BUTTON,
     WASTE_CALENDAR,
     WASTE_LED,
@@ -72,6 +73,11 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
         target = er.async_get(self.hass).async_get_or_create("text", "mqtt", CLOCK_OUTPUT)
         data[CLOCK_OUTPUT] = target.entity_id
         self.assertEqual((await flow.async_step_user(data))["type"], FlowResultType.CREATE_ENTRY)
+        data[TEMPERATURE_OUTPUT] = target.entity_id
+        self.assertEqual((await flow.async_step_user(data))["errors"]["base"], "duplicate_output")
+        temp = er.async_get(self.hass).async_get_or_create("text", "mqtt", TEMPERATURE_OUTPUT)
+        data[TEMPERATURE_OUTPUT] = temp.entity_id
+        self.assertEqual((await flow.async_step_user(data))["type"], FlowResultType.CREATE_ENTRY)
 
     async def test_waste_controls_require_calendar_and_mqtt_entities(self):
         flow = ButtonPlusPanelConfigFlow()
@@ -111,6 +117,13 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
         self.hass.services.async_register("text", "set_value", record)
         contact = self.data[CONTACTS][0]
         self.hass.states.async_set(contact, "off")
+        registry = er.async_get(self.hass)
+        for key in (CLOCK_OUTPUT, TEMPERATURE_OUTPUT):
+            output = registry.async_get_or_create("text", "mqtt", key).entity_id
+            self.data[key] = output
+            self.hass.states.async_set(output, "unknown")
+        sensor = self.data[TEMPERATURE_SENSOR] = "sensor.test_outdoor"
+        self.hass.states.async_set(sensor, "9.33", {"unit_of_measurement": "°C"})
         entry = config_entries.ConfigEntry(
             data=self.data,
             discovery_keys=MappingProxyType({}),
@@ -126,8 +139,10 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
         )
         house = self.data[OUTPUTS[0]]
         self.assertTrue(await async_setup_entry(self.hass, entry))
-        initial = dict([await asyncio.wait_for(updates.get(), 2) for _ in OUTPUTS])
+        initial = dict([await asyncio.wait_for(updates.get(), 2) for _ in range(len(OUTPUTS) + 2)])
         self.assertEqual(initial[house], "Alle zu")
+        self.assertRegex(initial[self.data[CLOCK_OUTPUT]], r"^\d{2}:\d{2}$")
+        self.assertEqual(initial[self.data[TEMPERATURE_OUTPUT]], "9 °C")
 
         self.hass.states.async_set(contact, "on")
         self.assertEqual(await asyncio.wait_for(updates.get(), 2), (house, "1 offen"))

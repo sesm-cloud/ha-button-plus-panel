@@ -21,6 +21,7 @@ from .const import (
     PAGE_CONTROL,
     PRESENCE_MODE,
     SAFETY_OUTPUT,
+    TEMPERATURE_OUTPUT,
     TEMPERATURE_SENSOR,
     WASTE_BUTTON,
     WASTE_CALENDAR,
@@ -53,6 +54,7 @@ SCHEMA = vol.Schema(
         vol.Required(SAFETY_OUTPUT): _entity("text"),
         vol.Required(INFO_OUTPUT): _entity("text"),
         vol.Optional(CLOCK_OUTPUT): _entity("text"),
+        vol.Optional(TEMPERATURE_OUTPUT): _entity("text"),
         **{vol.Optional(key): _entity("text") for key in COUNTDOWN_OUTPUTS.values()},
         vol.Optional(COUNTDOWN_SORT): BooleanSelector(),
     }
@@ -95,8 +97,14 @@ class ButtonPlusPanelConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors["base"] = "duplicate_output"
             elif outputs & used:
                 errors["base"] = "output_in_use"
-            if TEMPERATURE_SENSOR in user_input and CLOCK_OUTPUT not in user_input:
+            if (
+                TEMPERATURE_SENSOR in user_input
+                and CLOCK_OUTPUT not in user_input
+                and TEMPERATURE_OUTPUT not in user_input
+            ):
                 errors[TEMPERATURE_SENSOR] = "clock_required"
+            if TEMPERATURE_OUTPUT in user_input and TEMPERATURE_SENSOR not in user_input:
+                errors[TEMPERATURE_SENSOR] = "temperature_sensor_required"
             if not user_input.get(WASTE_CALENDAR) and any(
                 key in configured for key in COUNTDOWN_OUTPUTS.values()
             ):

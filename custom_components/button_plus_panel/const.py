@@ -16,7 +16,9 @@ HOUSE_OUTPUT = "house_output"
 SAFETY_OUTPUT = "safety_output"
 INFO_OUTPUT = "info_output"
 CLOCK_OUTPUT = "clock_output"
+TEMPERATURE_OUTPUT = "temperature_output"
 OUTPUTS = (HOUSE_OUTPUT, SAFETY_OUTPUT, INFO_OUTPUT)
+DISPLAY_OUTPUTS = (*OUTPUTS, CLOCK_OUTPUT, TEMPERATURE_OUTPUT)
 COUNTDOWN_OUTPUTS = {
     "yellow": "countdown_yellow",
     "residual": "countdown_residual",
@@ -25,4 +27,4 @@ COUNTDOWN_OUTPUTS = {
     "bulky": "countdown_bulky",
 }
 COUNTDOWN_SORT = "countdown_sort"
-ALL_OUTPUTS = (*OUTPUTS, CLOCK_OUTPUT, *COUNTDOWN_OUTPUTS.values())
+ALL_OUTPUTS = (*DISPLAY_OUTPUTS, *COUNTDOWN_OUTPUTS.values())
