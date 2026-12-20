@@ -1,6 +1,7 @@
 DOMAIN = "button_plus_panel"
 
 CONTACTS = "contacts"
+CONTACT_LABELS = "contact_labels"
 ALARM_PANEL = "alarm_panel"
 ALARM_SENSORS = "alarm_sensors"
 WASTE_CALENDAR = "waste_calendar"

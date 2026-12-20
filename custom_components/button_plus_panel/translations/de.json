@@ -5,7 +5,8 @@
         "title": "Button+-Display",
         "description": "Wähle die Datenquellen in Home Assistant und drei verschiedene MQTT-Textentitäten für die Anzeigewerte.",
         "data": {
-          "contacts": "Tür- und Fensterkontakte",
+          "contacts": "Tür- und Fensterkontakte (manuelle Auswahl)",
+          "contact_labels": "Labels für Tür- und Fensterkontakte",
           "alarm_panel": "Alarmanlage",
           "alarm_sensors": "Alarmmelder",
           "waste_calendar": "Abfallkalender",
@@ -29,13 +30,17 @@
           "countdown_sort": "Müll-Infoseite nach dem nächsten Termin sortieren",
           "waste_preview_title": "Startseite: oberes Label der Info-Taste",
           "waste_preview_value": "Startseite: Resttage auf der Info-Taste"
+        },
+        "data_description": {
+          "contact_labels": "Wähle ein oder mehrere Labels. Ein Kontakt mit mindestens einem dieser Labels zählt einmal. Bei ausgewählten Labels wird die manuelle Auswahl nicht verwendet."
         }
       },
       "reconfigure": {
         "title": "Button+-Display bearbeiten",
         "description": "Ändere die Datenquellen oder die Anzeigewerte.",
         "data": {
-          "contacts": "Tür- und Fensterkontakte",
+          "contacts": "Tür- und Fensterkontakte (manuelle Auswahl)",
+          "contact_labels": "Labels für Tür- und Fensterkontakte",
           "alarm_panel": "Alarmanlage",
           "alarm_sensors": "Alarmmelder",
           "waste_calendar": "Abfallkalender",
@@ -59,11 +64,15 @@
           "countdown_sort": "Müll-Infoseite nach dem nächsten Termin sortieren",
           "waste_preview_title": "Startseite: oberes Label der Info-Taste",
           "waste_preview_value": "Startseite: Resttage auf der Info-Taste"
+        },
+        "data_description": {
+          "contact_labels": "Wähle ein oder mehrere Labels. Ein Kontakt mit mindestens einem dieser Labels zählt einmal. Bei ausgewählten Labels wird die manuelle Auswahl nicht verwendet."
         }
       }
     },
     "error": {
-      "select_contacts": "Wähle mindestens einen Tür- oder Fensterkontakt.",
+      "select_contacts": "Wähle mindestens einen Tür- oder Fensterkontakt oder ein Label.",
+      "invalid_contact_labels": "Wähle nur Labels, die in Home Assistant vorhanden sind.",
       "duplicate_output": "Wähle für jedes Feld eine eigene Anzeigeentität.",
       "output_in_use": "Eine Anzeigeentität wird bereits von einem anderen Panel verwendet.",
       "mqtt_display_only": "Wähle MQTT-Textentitäten für die Anzeige.",

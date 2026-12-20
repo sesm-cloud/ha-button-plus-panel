@@ -4,7 +4,14 @@ import voluptuous as vol
 
 from homeassistant import config_entries
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.selector import BooleanSelector, EntitySelector, EntitySelectorConfig
+from homeassistant.helpers import label_registry as lr
+from homeassistant.helpers.selector import (
+    BooleanSelector,
+    EntitySelector,
+    EntitySelectorConfig,
+    LabelSelector,
+    LabelSelectorConfig,
+)
 
 from .const import (
     ALL_OUTPUTS,
@@ -12,6 +19,7 @@ from .const import (
     ALARM_SENSORS,
     CLOCK_OUTPUT,
     CONTACTS,
+    CONTACT_LABELS,
     COUNTDOWN_OUTPUTS,
     COUNTDOWN_SORT,
     DELIVERY_MODE,
@@ -38,7 +46,8 @@ def _entity(*domains, multiple=False):
 
 SCHEMA = vol.Schema(
     {
-        vol.Required(CONTACTS): _entity("binary_sensor", multiple=True),
+        vol.Optional(CONTACTS): _entity("binary_sensor", multiple=True),
+        vol.Optional(CONTACT_LABELS): LabelSelector(LabelSelectorConfig(multiple=True)),
         vol.Optional(ALARM_PANEL): _entity("alarm_control_panel"),
         vol.Optional(ALARM_SENSORS): _entity("binary_sensor", multiple=True),
         vol.Optional(WASTE_CALENDAR): _entity("calendar"),
@@ -93,8 +102,13 @@ class ButtonPlusPanelConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 if entry is None or other.entry_id != entry.entry_id
                 for key in ALL_OUTPUTS
             }
-            if not user_input[CONTACTS]:
+            labels = user_input.get(CONTACT_LABELS, [])
+            if not labels and not user_input.get(CONTACTS):
                 errors[CONTACTS] = "select_contacts"
+            if labels:
+                label_registry = lr.async_get(self.hass)
+                if any(label_registry.async_get_label(label) is None for label in labels):
+                    errors[CONTACT_LABELS] = "invalid_contact_labels"
             if len(outputs) != len(configured):
                 errors["base"] = "duplicate_output"
             elif outputs & used:

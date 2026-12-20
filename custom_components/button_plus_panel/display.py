@@ -17,6 +17,7 @@ from .const import (
     ALARM_PANEL,
     ALARM_SENSORS,
     CLOCK_OUTPUT,
+    CONTACT_LABELS,
     CONTACTS,
     DELIVERY_MODE,
     DISPLAY_OUTPUTS,
@@ -33,6 +34,7 @@ from .text_format import clock_line, display_lines, temperature_line
 
 _LOGGER = logging.getLogger(__name__)
 _MISSING = {"unknown", "unavailable"}
+_CONTACT_CLASSES = {"door", "window"}
 _PRIORITY = {"smoke": 3, "carbon_monoxide": 3, "gas": 3, "moisture": 1}
 
 
@@ -44,6 +46,10 @@ class DisplaySync:
         self.entry = entry
         self.data = entry.data
         self.registry = er.async_get(hass)
+        self._contact_labels = set(self.data.get(CONTACT_LABELS, ()))
+        self._contact_candidates = set()
+        self._sources = set()
+        self._untrack_states = None
         self.outputs = {self.data[key] for key in DISPLAY_OUTPUTS if key in self.data}
         self.sent = {}
         self.active = True
@@ -54,13 +60,24 @@ class DisplaySync:
 
     @callback
     def async_start(self):
-        sources = set(self.data[CONTACTS]) | set(self.data.get(ALARM_SENSORS, ()))
+        self._sources = self.outputs | set(self.data.get(ALARM_SENSORS, ()))
         for key in (ALARM_PANEL, WASTE_CALENDAR, DELIVERY_MODE, PRESENCE_MODE, TEMPERATURE_SENSOR):
             if entity_id := self.data.get(key):
-                sources.add(entity_id)
-        self.entry.async_on_unload(
-            async_track_state_change_event(self.hass, sources | self.outputs, self._async_changed)
-        )
+                self._sources.add(entity_id)
+        if self._contact_labels:
+            self._contact_candidates = {
+                entity.entity_id
+                for entity in self.registry.entities.values()
+                if self._matches_contact_labels(entity)
+            }
+            self.entry.async_on_unload(
+                self.hass.bus.async_listen(
+                    er.EVENT_ENTITY_REGISTRY_UPDATED, self._async_registry_changed
+                )
+            )
+        else:
+            self._sources.update(self.data.get(CONTACTS, ()))
+        self._async_track_sources()
         self.entry.async_on_unload(
             async_track_time_change(self.hass, self._async_tick, second=0)
         )
@@ -72,7 +89,45 @@ class DisplaySync:
     @callback
     def _async_stop(self):
         self.active = False
+        if self._untrack_states is not None:
+            self._untrack_states()
+            self._untrack_states = None
         self.debouncer.async_shutdown()
+
+    def _matches_contact_labels(self, entity):
+        return (
+            entity is not None
+            and entity.domain == "binary_sensor"
+            and not entity.disabled
+            and not self._contact_labels.isdisjoint(entity.labels)
+        )
+
+    @callback
+    def _async_track_sources(self):
+        if self._untrack_states is not None:
+            self._untrack_states()
+        self._untrack_states = async_track_state_change_event(
+            self.hass, self._sources | self._contact_candidates, self._async_changed
+        )
+
+    async def _async_registry_changed(self, event):
+        if not self.active:
+            return
+        entity_id = event.data["entity_id"]
+        old_entity_id = event.data.get("old_entity_id", entity_id)
+        matches = self._matches_contact_labels(self.registry.async_get(entity_id))
+        if not matches and old_entity_id not in self._contact_candidates:
+            return
+        if matches != (entity_id in self._contact_candidates) or (
+            old_entity_id != entity_id and old_entity_id in self._contact_candidates
+        ):
+            self._contact_candidates.discard(old_entity_id)
+            if matches:
+                self._contact_candidates.add(entity_id)
+            else:
+                self._contact_candidates.discard(entity_id)
+            self._async_track_sources()
+        await self.debouncer.async_call()
 
     async def _async_changed(self, event):
         entity_id = event.data["entity_id"]
@@ -96,6 +151,23 @@ class DisplaySync:
 
     def _value(self, entity_id):
         return state.state if (state := self._state(entity_id)) else None
+
+    def _contact_states(self):
+        if not self._contact_labels:
+            yield from map(self._value, self.data.get(CONTACTS, ()))
+            return
+        for entity_id in self._contact_candidates:
+            entity = self.registry.async_get(entity_id)
+            if not self._matches_contact_labels(entity):
+                continue
+            state = self._state(entity_id)
+            device_class = entity.device_class or entity.original_device_class
+            if not device_class and state is not None:
+                device_class = state.attributes.get("device_class")
+            if device_class in _CONTACT_CLASSES:
+                yield state.state if state is not None else None
+            elif not device_class and (state is None or state.state in _MISSING):
+                yield None
 
     def _mode(self, key):
         return {"on": True, "off": False}.get(self._value(self.data.get(key)))
@@ -142,7 +214,7 @@ class DisplaySync:
         now = dt_util.now()
         page = build_page(
             today=now.date(),
-            contact_states=(self._value(entity_id) for entity_id in self.data[CONTACTS]),
+            contact_states=self._contact_states(),
             safety_sources=sensors,
             alarm_panel_state=(self._value(panel) or "unknown") if panel else None,
             waste_dates=self._waste(),

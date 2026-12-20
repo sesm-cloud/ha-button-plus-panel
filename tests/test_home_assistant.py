@@ -9,6 +9,8 @@ try:
     from homeassistant.core import HomeAssistant
     from homeassistant.data_entry_flow import FlowResultType
     from homeassistant.helpers import entity_registry as er
+    from homeassistant.helpers import label_registry as lr
+    from homeassistant.helpers.selector import LabelSelector
 except ModuleNotFoundError as err:
     if err.name != "homeassistant":
         raise
@@ -19,6 +21,7 @@ from custom_components.button_plus_panel.config_flow import ButtonPlusPanelConfi
 from custom_components.button_plus_panel.const import (
     CLOCK_OUTPUT,
     CONTACTS,
+    CONTACT_LABELS,
     COUNTDOWN_OUTPUTS,
     DOMAIN,
     OUTPUTS,
@@ -80,6 +83,41 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
         temp = er.async_get(self.hass).async_get_or_create("text", "mqtt", TEMPERATURE_OUTPUT)
         data[TEMPERATURE_OUTPUT] = temp.entity_id
         self.assertEqual((await flow.async_step_user(data))["type"], FlowResultType.CREATE_ENTRY)
+
+    async def test_config_flow_accepts_multiple_labels_without_contacts(self):
+        flow = ButtonPlusPanelConfigFlow()
+        flow.hass = self.hass
+        flow.context = {"source": config_entries.SOURCE_USER}
+        form = await flow.async_step_user()
+        selector = form["data_schema"].schema[CONTACT_LABELS]
+        self.assertIsInstance(selector, LabelSelector)
+        self.assertTrue(selector.config["multiple"])
+        registry = lr.async_get(self.hass)
+        labels = [registry.async_create(name).label_id for name in ("Windows", "Doors")]
+        data = {key: value for key, value in self.data.items() if key != CONTACTS}
+        data[CONTACT_LABELS] = labels
+        result = await flow.async_step_user(data)
+        self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
+        self.assertEqual(result["data"], data)
+
+        with_manual = {**data, CONTACTS: self.data[CONTACTS]}
+        result = await flow.async_step_user(with_manual)
+        self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
+        self.assertEqual(result["data"], with_manual)
+
+    async def test_config_flow_rejects_empty_sources_and_unknown_label(self):
+        flow = ButtonPlusPanelConfigFlow()
+        flow.hass = self.hass
+        flow.context = {"source": config_entries.SOURCE_USER}
+        data = {**self.data, CONTACTS: [], CONTACT_LABELS: []}
+        form = await flow.async_step_user(data)
+        self.assertEqual(form["type"], FlowResultType.FORM)
+        self.assertEqual(form["errors"], {CONTACTS: "select_contacts"})
+        label = lr.async_get(self.hass).async_create("Windows").label_id
+        data.update({CONTACTS: self.data[CONTACTS], CONTACT_LABELS: [label, "missing"]})
+        form = await flow.async_step_user(data)
+        self.assertEqual(form["type"], FlowResultType.FORM)
+        self.assertEqual(form["errors"], {CONTACT_LABELS: "invalid_contact_labels"})
 
     async def test_waste_controls_require_calendar_and_mqtt_entities(self):
         flow = ButtonPlusPanelConfigFlow()

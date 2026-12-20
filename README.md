@@ -30,6 +30,12 @@ outside temperature side by side, use a fifth display value for temperature.
 If you don't choose a separate temperature output, the clock field can still
 show both values. Sources and outputs can be changed through **Reconfigure**.
 
+For the home-page door and window status, select one or more existing Home
+Assistant labels (for example `door` and `window`). A door or window contact
+with at least one selected entity label is included once. Changes to
+assignments take effect without restarting Home Assistant. If no labels are
+selected, the manually configured contact list is used.
+
 For the optional reminder, select the waste calendar, an MQTT event entity for
 the Info button and the corresponding MQTT RGB LED. An optional wall LED
 mirrors its color and off state. The LED is only active from

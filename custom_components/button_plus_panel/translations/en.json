@@ -5,7 +5,8 @@
         "title": "Button+ display",
         "description": "Choose Home Assistant sources and three different MQTT text entities for the display values.",
         "data": {
-          "contacts": "Door and window contacts",
+          "contacts": "Door and window contacts (manual selection)",
+          "contact_labels": "Labels for door and window contacts",
           "alarm_panel": "Alarm panel",
           "alarm_sensors": "Alarm sensors",
           "waste_calendar": "Waste collection calendar",
@@ -29,13 +30,17 @@
           "countdown_sort": "Sort the waste info page by next collection",
           "waste_preview_title": "Home page: info button top label",
           "waste_preview_value": "Home page: days left on the info button"
+        },
+        "data_description": {
+          "contact_labels": "Choose one or more labels. A contact with at least one of these labels is counted once. Selecting labels overrides the manual selection."
         }
       },
       "reconfigure": {
         "title": "Edit Button+ display",
         "description": "Change the source entities or the display values.",
         "data": {
-          "contacts": "Door and window contacts",
+          "contacts": "Door and window contacts (manual selection)",
+          "contact_labels": "Labels for door and window contacts",
           "alarm_panel": "Alarm panel",
           "alarm_sensors": "Alarm sensors",
           "waste_calendar": "Waste collection calendar",
@@ -59,11 +64,15 @@
           "countdown_sort": "Sort the waste info page by next collection",
           "waste_preview_title": "Home page: info button top label",
           "waste_preview_value": "Home page: days left on the info button"
+        },
+        "data_description": {
+          "contact_labels": "Choose one or more labels. A contact with at least one of these labels is counted once. Selecting labels overrides the manual selection."
         }
       }
     },
     "error": {
-      "select_contacts": "Choose at least one door or window contact.",
+      "select_contacts": "Choose at least one door or window contact or label.",
+      "invalid_contact_labels": "Choose only labels that exist in Home Assistant.",
       "duplicate_output": "Choose a separate display entity for each field.",
       "output_in_use": "A display entity is already used by another panel.",
       "mqtt_display_only": "Choose MQTT text entities for the display.",
