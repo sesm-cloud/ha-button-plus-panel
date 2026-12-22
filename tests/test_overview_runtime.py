@@ -22,6 +22,7 @@ from custom_components.button_plus_panel.const import (
     OVERVIEW_BACK_BUTTON,
     OVERVIEW_BUTTON,
     OVERVIEW_ROW_OUTPUTS,
+    OVERVIEW_STATUS_ICON,
     OVERVIEW_STATUS_LED,
     OVERVIEW_STATUS_VALUE,
     PAGE_CONTROL,
@@ -64,11 +65,15 @@ class OverviewRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.source = "binary_sensor.front_door"
         self.snapshot = SimpleNamespace(
             total="2 offen",
+            icon="mdi:window-open-variant",
             color=(10, 20, 30),
             rows=(("Fenster", "Bad"), ("Tür", "Küche"), ("–", "–")),
             sources={self.source},
         )
         self.compute = self.enterContext(patch.object(overview_runtime, "overview_snapshot", return_value=self.snapshot))
+        await self._setup_runtime()
+
+    async def _setup_runtime(self, **overrides):
         self.entry = config_entries.ConfigEntry(
             data={
                 OVERVIEW_STATUS_VALUE: self.status,
@@ -77,6 +82,7 @@ class OverviewRuntimeTests(unittest.IsolatedAsyncioTestCase):
                 OVERVIEW_BUTTON: self.button,
                 OVERVIEW_BACK_BUTTON: self.back,
                 **{key: eid for keys, ids in zip(OVERVIEW_ROW_OUTPUTS, self.rows) for key, eid in zip(keys, ids)},
+                **overrides,
             },
             discovery_keys=MappingProxyType({}),
             domain=DOMAIN,
@@ -127,9 +133,28 @@ class OverviewRuntimeTests(unittest.IsolatedAsyncioTestCase):
         await self._settle()
         self.assertEqual(self.calls, [])
         self.snapshot.color = None
+        self.snapshot.icon = "mdi:door"
         self.hass.states.async_set(self.source, "off")
         await self._settle()
         self.assertEqual(self.calls, [("light", "turn_off", {"entity_id": self.led})])
+
+    async def test_icon_status_updates_when_source_changes_without_changing_count(self):
+        await self.entry._async_process_on_unload(self.hass)
+        self.calls.clear()
+        await self._setup_runtime(**{OVERVIEW_STATUS_ICON: True})
+        self.assertEqual(
+            self.calls[0],
+            ("text", "set_value", {"entity_id": self.status, "value": "mdi:window-open-variant"}),
+        )
+        self.calls.clear()
+
+        self.snapshot.icon = "mdi:door-open"
+        self.hass.states.async_set(self.source, "on")
+        await self._settle()
+
+        self.assertEqual(self.calls, [
+            ("text", "set_value", {"entity_id": self.status, "value": "mdi:door-open"}),
+        ])
 
     async def test_source_reresolution_and_repaint_skip_non_mqtt_output(self):
         self.calls.clear()

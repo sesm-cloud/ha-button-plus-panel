@@ -66,8 +66,41 @@ class OverviewModelTests(unittest.TestCase):
         self.data[CONTACT_LABELS] = ["windows", "doors"]
         result = self.snapshot()
         self.assertEqual(result.total, "1")
+        self.assertEqual(result.icon, "mdi:window-open-variant")
         self.assertEqual(result.rows, (("1", "0"), ("0", "0"), ("0", "0")))
         self.assertEqual(result.sources, {first, second})
+
+    def test_manual_contact_icons_follow_type_not_count(self):
+        door = self.add(
+            "binary_sensor.door", "off", device_class="door",
+            original_device_class="window", attributes={"device_class": "window"},
+        )
+        window = self.add(
+            "binary_sensor.window", "off", attributes={"device_class": "window"},
+        )
+        second_window = self.add("binary_sensor.second_window", "off", original_device_class="window")
+        self.data[CONTACTS] = [door, window, second_window]
+        for states, total, icon in (
+            (("off", "off", "off"), "0", "mdi:door"),
+            (("off", "on", "off"), "1", "mdi:window-open-variant"),
+            (("on", "off", "off"), "1", "mdi:door-open"),
+            (("off", "on", "on"), "2", "mdi:window-open-variant"),
+            (("on", "on", "on"), "3", "mdi:door-open"),
+            (("unknown", "on", "off"), "1?", "mdi:window-open-variant"),
+        ):
+            with self.subTest(states=states):
+                for entity_id, state in zip(self.data[CONTACTS], states, strict=True):
+                    self.states[entity_id].state = state
+                result = self.snapshot()
+                self.assertEqual(result.total, total)
+                self.assertEqual(result.icon, icon)
+
+    def test_open_manual_contact_without_class_has_neutral_icon(self):
+        contact = self.add("binary_sensor.unclassified", "on")
+        self.data[CONTACTS] = [contact]
+        result = self.snapshot()
+        self.assertEqual(result.total, "1")
+        self.assertEqual(result.icon, "?")
 
     def test_front_door_and_ground_contact_are_required_for_red_without_latch(self):
         front = self.add("binary_sensor.front", "on", area_id="hall")
@@ -93,6 +126,7 @@ class OverviewModelTests(unittest.TestCase):
         self.data[CONTACT_LABELS] = ["contact"]
         result = self.snapshot()
         self.assertEqual(result.total, "0?")
+        self.assertEqual(result.icon, "?")
         self.assertEqual(result.rows, (("0", "0"), ("0?", "0"), ("0", "?")))
         self.assertIn(missing, result.sources)
         self.assertIsNone(result.color)
@@ -123,6 +157,7 @@ class OverviewModelTests(unittest.TestCase):
         self.entities[contact].labels.clear()
         result = self.snapshot()
         self.assertEqual(result.total, "?")
+        self.assertEqual(result.icon, "?")
         self.assertEqual(result.rows[1], ("0", "0"))
         self.assertIsNone(result.color)
 

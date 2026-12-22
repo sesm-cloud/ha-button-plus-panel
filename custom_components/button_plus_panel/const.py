@@ -34,6 +34,7 @@ WASTE_PREVIEW_OUTPUTS = (WASTE_PREVIEW_TITLE, WASTE_PREVIEW_VALUE)
 OVERVIEW_BUTTON = "overview_button"
 OVERVIEW_BACK_BUTTON = "overview_back_button"
 OVERVIEW_STATUS_VALUE = "overview_status_value"
+OVERVIEW_STATUS_ICON = "overview_status_icon"
 OVERVIEW_STATUS_LED = "overview_status_led"
 OVERVIEW_FRONT_DOOR = "overview_front_door"
 OVERVIEW_LIGHT_LABELS = "overview_light_labels"

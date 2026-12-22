@@ -16,6 +16,7 @@ from .const import (
     OVERVIEW_BUTTON,
     OVERVIEW_PAGE,
     OVERVIEW_ROW_OUTPUTS,
+    OVERVIEW_STATUS_ICON,
     OVERVIEW_STATUS_LED,
     OVERVIEW_STATUS_VALUE,
     PAGE_CONTROL,
@@ -47,6 +48,7 @@ class _OverviewRuntime:
         self.registry = er.async_get(hass)
         data = entry.data
         self.status = data.get(OVERVIEW_STATUS_VALUE)
+        self.status_icon = data.get(OVERVIEW_STATUS_ICON, False)
         self.led = data.get(OVERVIEW_STATUS_LED)
         self.rows = tuple(tuple(data.get(key) for key in pair) for pair in OVERVIEW_ROW_OUTPUTS)
         self.targets = set(filter(None, (self.status, self.led, *(target for pair in self.rows for target in pair))))
@@ -138,7 +140,8 @@ class _OverviewRuntime:
                         async_track_state_change_event(self.hass, self.sources, self._schedule)
                         if self.sources else None
                     )
-                await self._write(self.status, "text", "set_value", value=snapshot.total)
+                status_value = snapshot.icon if self.status_icon else snapshot.total
+                await self._write(self.status, "text", "set_value", value=status_value)
                 color = snapshot.color
                 if color is None:
                     await self._write(self.led, "light", "turn_off")

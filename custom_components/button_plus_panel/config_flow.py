@@ -34,6 +34,7 @@ from .const import (
     OVERVIEW_FRONT_DOOR,
     OVERVIEW_LIGHT_LABELS,
     OVERVIEW_REQUIRED,
+    OVERVIEW_STATUS_ICON,
     OVERVIEW_STATUS_LED,
     OVERVIEW_STATUS_VALUE,
     OVERVIEW_TEXT_OUTPUTS,
@@ -82,6 +83,7 @@ SCHEMA = vol.Schema(
         vol.Optional(OVERVIEW_BUTTON): _entity("event"),
         vol.Optional(OVERVIEW_BACK_BUTTON): _entity("event"),
         vol.Optional(OVERVIEW_STATUS_LED): _entity("light"),
+        vol.Optional(OVERVIEW_STATUS_ICON): BooleanSelector(),
         vol.Optional(OVERVIEW_FRONT_DOOR): EntitySelector(
             EntitySelectorConfig(filter={"domain": "binary_sensor", "device_class": "door"})
         ),
@@ -103,7 +105,7 @@ _OVERVIEW_MQTT = {
     PAGE_CONTROL: "number",
 }
 _OVERVIEW_FIELDS = (set(OVERVIEW_REQUIRED) - {PAGE_CONTROL}) | {
-    OVERVIEW_BACK_BUTTON, OVERVIEW_LIGHT_LABELS,
+    OVERVIEW_BACK_BUTTON, OVERVIEW_LIGHT_LABELS, OVERVIEW_STATUS_ICON,
 }
 _CONTROL_FIELDS = _WASTE_ENTITIES.keys() | _OVERVIEW_MQTT.keys()
 

@@ -35,10 +35,16 @@ class OverviewSnapshot(NamedTuple):
     color: tuple[int, int, int] | None
     rows: tuple[tuple[str, str], ...]
     sources: frozenset[str]
+    icon: str = "?"
 
 
 def _value(state):
     return state.state if state is not None else None
+
+
+def _device_class(entry, state):
+    device_class = (entry.device_class or entry.original_device_class) if entry else None
+    return device_class or (state.attributes.get("device_class") if state is not None else None)
 
 
 def _count(values):
@@ -98,21 +104,20 @@ def overview_snapshot(hass, data):
             ):
                 continue
             state = hass.states.get(entry.entity_id)
-            device_class = entry.device_class or entry.original_device_class
-            if not device_class and state is not None:
-                device_class = state.attributes.get("device_class")
+            device_class = _device_class(entry, state)
             sources.add(entry.entity_id)
             if device_class in _CONTACT_CLASSES:
-                contacts[entry.entity_id] = (_value(state), floor_of(entry))
+                contacts[entry.entity_id] = (_value(state), floor_of(entry), device_class)
             elif not device_class and _value(state) in (None, "unknown", "unavailable"):
-                contacts[entry.entity_id] = (None, floor_of(entry))
+                contacts[entry.entity_id] = (None, floor_of(entry), None)
     else:
         for entity_id in set(data.get(CONTACTS, ())) - mapped_leds:
             entry = registry.async_get(entity_id)
             if entry is not None and entry.domain != "binary_sensor":
                 continue
             sources.add(entity_id)
-            contacts[entity_id] = (_value(hass.states.get(entity_id)), floor_of(entry))
+            state = hass.states.get(entity_id)
+            contacts[entity_id] = (_value(state), floor_of(entry), _device_class(entry, state))
 
     lights = {floor: [] for floor in floors if floor}
     for entry in entries:
@@ -132,20 +137,29 @@ def overview_snapshot(hass, data):
         sources.add(entry.entity_id)
         lights[floor].append(_value(state))
 
-    total = [state for state, _ in contacts.values()]
+    total = [state for state, _, _ in contacts.values()]
+    open_classes = {device_class for state, _, device_class in contacts.values() if state == "on"}
+    if "door" in open_classes:
+        icon = "mdi:door-open"
+    elif "window" in open_classes:
+        icon = "mdi:window-open-variant"
+    elif total and all(state == "off" for state in total):
+        icon = "mdi:door"
+    else:
+        icon = "?"
     color = (255, 165, 0) if "on" in total else None
     ground = floors[1]
     if ground and front_door and _value(hass.states.get(front_door)) == "on" and any(
         entity_id != front_door and state == "on" and floor == ground
-        for entity_id, (state, floor) in contacts.items()
+        for entity_id, (state, floor, _) in contacts.items()
     ):
         color = (255, 0, 0)
     rows = tuple(
         (
-            _count([state for state, assigned in contacts.values() if assigned == floor]),
+            _count([state for state, assigned, _ in contacts.values() if assigned == floor]),
             _count(lights[floor]),
         )
         if floor else ("?", "?")
         for floor in floors
     )
-    return OverviewSnapshot(_count(total) if total else "?", color, rows, frozenset(sources))
+    return OverviewSnapshot(_count(total) if total else "?", color, rows, frozenset(sources), icon)

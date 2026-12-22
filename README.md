@@ -49,6 +49,10 @@ page-control entity must allow page 3, and the six page-3 buttons need their
 own center-label topics. You can then remove the redundant house-status
 item from the visible layout, keeping its MQTT entity assigned in Home
 Assistant for compatibility with existing panel configurations.
+For icons instead of a count on the home-page button, use an MQTT text
+entity that maps `mdi:door`, `mdi:window-open-variant`, `mdi:door-open` and
+`?` to SVG on that button's `svg/set` topic, and enable the icon option.
+Open doors take precedence over open windows. The floor rows still use counts.
 
 For the optional reminder, select the waste calendar, an MQTT event entity for
 the Info button and the corresponding MQTT RGB LED. An optional wall LED
