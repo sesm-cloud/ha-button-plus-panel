@@ -29,7 +29,22 @@
           "countdown_bulky": "Days until bulky waste collection",
           "countdown_sort": "Sort the waste info page by next collection",
           "waste_preview_title": "Home page: info button top label",
-          "waste_preview_value": "Home page: days left on the info button"
+          "waste_preview_value": "Home page: days left on the info button",
+          "overview_button": "Doors/windows: home page button",
+          "overview_back_button": "Floor overview: optional back button",
+          "overview_status_value": "Doors/windows: home page count",
+          "overview_status_led": "Doors/windows: home page RGB front LED",
+          "overview_front_door": "Front door contact for the red warning",
+          "overview_light_labels": "Optional labels for lights",
+          "overview_upstairs": "Floor on row 2 (upstairs)",
+          "overview_ground": "Floor on row 3 (ground floor)",
+          "overview_basement": "Floor on row 4 (basement)",
+          "overview_upstairs_contacts": "Row 2 left: open contacts",
+          "overview_upstairs_lights": "Row 2 right: lights on",
+          "overview_ground_contacts": "Row 3 left: open contacts",
+          "overview_ground_lights": "Row 3 right: lights on",
+          "overview_basement_contacts": "Row 4 left: open contacts",
+          "overview_basement_lights": "Row 4 right: lights on"
         },
         "data_description": {
           "contact_labels": "Choose one or more labels. A contact with at least one of these labels is counted once. Selecting labels overrides the manual selection."
@@ -63,7 +78,22 @@
           "countdown_bulky": "Days until bulky waste collection",
           "countdown_sort": "Sort the waste info page by next collection",
           "waste_preview_title": "Home page: info button top label",
-          "waste_preview_value": "Home page: days left on the info button"
+          "waste_preview_value": "Home page: days left on the info button",
+          "overview_button": "Doors/windows: home page button",
+          "overview_back_button": "Floor overview: optional back button",
+          "overview_status_value": "Doors/windows: home page count",
+          "overview_status_led": "Doors/windows: home page RGB front LED",
+          "overview_front_door": "Front door contact for the red warning",
+          "overview_light_labels": "Optional labels for lights",
+          "overview_upstairs": "Floor on row 2 (upstairs)",
+          "overview_ground": "Floor on row 3 (ground floor)",
+          "overview_basement": "Floor on row 4 (basement)",
+          "overview_upstairs_contacts": "Row 2 left: open contacts",
+          "overview_upstairs_lights": "Row 2 right: lights on",
+          "overview_ground_contacts": "Row 3 left: open contacts",
+          "overview_ground_lights": "Row 3 right: lights on",
+          "overview_basement_contacts": "Row 4 left: open contacts",
+          "overview_basement_lights": "Row 4 right: lights on"
         },
         "data_description": {
           "contact_labels": "Choose one or more labels. A contact with at least one of these labels is counted once. Selecting labels overrides the manual selection."
@@ -83,7 +113,10 @@
       "temperature_sensor_required": "Choose the temperature sensor for the separate field.",
       "countdown_calendar_required": "Choose a waste collection calendar for the countdowns.",
       "countdown_sort_targets": "Sorting requires an MQTT center label, top label and front RGB LED for each of the five page-two buttons.",
-      "waste_preview_pair_required": "Select both display fields for the info button."
+      "waste_preview_pair_required": "Select both display fields for the info button.",
+      "overview_required": "This field is required for the floor overview.",
+      "overview_floor": "Select an existing floor that is not already assigned to another row.",
+      "overview_same_button": "Select a dedicated RGB front LED on the same Button+ button as the count and press event."
     },
     "abort": {
       "reconfigure_successful": "The panel configuration was updated."

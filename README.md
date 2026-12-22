@@ -36,6 +36,20 @@ with at least one selected entity label is included once. Changes to
 assignments take effect without restarting Home Assistant. If no labels are
 selected, the manually configured contact list is used.
 
+The optional floor overview uses page 3. On page 1, set the status button’s
+top label to `Tür/Fenster` and assign its MQTT press event, center label and
+front RGB LED. The LED is orange for open contacts, red while the front
+door and another ground-floor contact are both open, and off when none are
+known open. It does not latch. The optional back button returns to page 1.
+Assign three Home Assistant floors and the left/right center labels for
+rows 2–4: open contacts on the left, lights on the right. Optional light
+labels narrow the count. The overview never switches household lights.
+Configure the Button+ with page 3 before enabling the overview. The MQTT
+page-control entity must allow page 3, and the six page-3 buttons need their
+own center-label topics. You can then remove the redundant house-status
+item from the visible layout, keeping its MQTT entity assigned in Home
+Assistant for compatibility with existing panel configurations.
+
 For the optional reminder, select the waste calendar, an MQTT event entity for
 the Info button and the corresponding MQTT RGB LED. An optional wall LED
 mirrors its color and off state. The LED is only active from

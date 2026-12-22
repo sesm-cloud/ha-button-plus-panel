@@ -4,11 +4,13 @@ import voluptuous as vol
 
 from homeassistant import config_entries
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import floor_registry as fr
 from homeassistant.helpers import label_registry as lr
 from homeassistant.helpers.selector import (
     BooleanSelector,
     EntitySelector,
     EntitySelectorConfig,
+    FloorSelector,
     LabelSelector,
     LabelSelectorConfig,
 )
@@ -26,6 +28,15 @@ from .const import (
     DOMAIN,
     HOUSE_OUTPUT,
     INFO_OUTPUT,
+    OVERVIEW_BACK_BUTTON,
+    OVERVIEW_BUTTON,
+    OVERVIEW_FLOORS,
+    OVERVIEW_FRONT_DOOR,
+    OVERVIEW_LIGHT_LABELS,
+    OVERVIEW_REQUIRED,
+    OVERVIEW_STATUS_LED,
+    OVERVIEW_STATUS_VALUE,
+    OVERVIEW_TEXT_OUTPUTS,
     PAGE_CONTROL,
     PRESENCE_MODE,
     SAFETY_OUTPUT,
@@ -68,6 +79,15 @@ SCHEMA = vol.Schema(
         **{vol.Optional(key): _entity("text") for key in COUNTDOWN_OUTPUTS.values()},
         vol.Optional(COUNTDOWN_SORT): BooleanSelector(),
         **{vol.Optional(key): _entity("text") for key in WASTE_PREVIEW_OUTPUTS},
+        vol.Optional(OVERVIEW_BUTTON): _entity("event"),
+        vol.Optional(OVERVIEW_BACK_BUTTON): _entity("event"),
+        vol.Optional(OVERVIEW_STATUS_LED): _entity("light"),
+        vol.Optional(OVERVIEW_FRONT_DOOR): EntitySelector(
+            EntitySelectorConfig(filter={"domain": "binary_sensor", "device_class": "door"})
+        ),
+        vol.Optional(OVERVIEW_LIGHT_LABELS): LabelSelector(LabelSelectorConfig(multiple=True)),
+        **{vol.Optional(key): FloorSelector() for key in OVERVIEW_FLOORS},
+        **{vol.Optional(key): _entity("text") for key in OVERVIEW_TEXT_OUTPUTS},
     }
 )
 _WASTE_ENTITIES = {
@@ -76,6 +96,60 @@ _WASTE_ENTITIES = {
     WASTE_WALL_LED: "light",
     PAGE_CONTROL: "number",
 }
+_OVERVIEW_MQTT = {
+    OVERVIEW_BUTTON: "event",
+    OVERVIEW_BACK_BUTTON: "event",
+    OVERVIEW_STATUS_LED: "light",
+    PAGE_CONTROL: "number",
+}
+_OVERVIEW_FIELDS = (set(OVERVIEW_REQUIRED) - {PAGE_CONTROL}) | {
+    OVERVIEW_BACK_BUTTON, OVERVIEW_LIGHT_LABELS,
+}
+_CONTROL_FIELDS = _WASTE_ENTITIES.keys() | _OVERVIEW_MQTT.keys()
+
+
+def _validate_overview(hass, registry, data, errors, other_controls):
+    if not any(data.get(key) for key in _OVERVIEW_FIELDS):
+        return
+    for key in OVERVIEW_REQUIRED:
+        if not data.get(key):
+            errors[key] = "overview_required"
+    floor_registry = fr.async_get(hass)
+    selected = set()
+    for key in OVERVIEW_FLOORS:
+        if floor := data.get(key):
+            if floor in selected or floor_registry.async_get_floor(floor) is None:
+                errors[key] = "overview_floor"
+            selected.add(floor)
+    if light_labels := data.get(OVERVIEW_LIGHT_LABELS):
+        labels = lr.async_get(hass)
+        if any(labels.async_get_label(label) is None for label in light_labels):
+            errors[OVERVIEW_LIGHT_LABELS] = "invalid_contact_labels"
+    for key, domain in _OVERVIEW_MQTT.items():
+        if target_id := data.get(key):
+            target = registry.async_get(target_id)
+            if target is None or target.platform != "mqtt" or target.domain != domain:
+                errors[key] = "mqtt_waste_only"
+            elif target_id in other_controls:
+                errors[key] = "output_in_use"
+    button_id = data.get(OVERVIEW_BUTTON)
+    back_id = data.get(OVERVIEW_BACK_BUTTON)
+    if data.get(WASTE_BUTTON) and data[WASTE_BUTTON] in (button_id, back_id):
+        errors[OVERVIEW_BUTTON] = "duplicate_output"
+    if back_id and back_id == button_id:
+        errors[OVERVIEW_BACK_BUTTON] = "duplicate_output"
+    if led_id := data.get(OVERVIEW_STATUS_LED):
+        button = registry.async_get(button_id) if button_id else None
+        led = registry.async_get(led_id)
+        value_id = data.get(OVERVIEW_STATUS_VALUE)
+        value = registry.async_get(value_id) if value_id else None
+        if (
+            not button or not button.device_id or not led or not value
+            or led.device_id != button.device_id or value.device_id != button.device_id
+            or "rgb" not in (led.capabilities or {}).get("supported_color_modes", ())
+            or led_id in (data.get(WASTE_LED), data.get(WASTE_WALL_LED))
+        ):
+            errors[OVERVIEW_STATUS_LED] = "overview_same_button"
 
 
 class ButtonPlusPanelConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -133,13 +207,16 @@ class ButtonPlusPanelConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 slots = resolve_sorted_targets(registry, user_input)
                 if slots is None:
                     errors[COUNTDOWN_SORT] = "countdown_sort_targets"
-                elif any(configured[key] in {top for _, top, _ in slots} for key in preview):
+                elif (
+                    outputs & {top for _, top, _ in slots}
+                    or user_input.get(OVERVIEW_STATUS_LED) in {led for _, _, led in slots}
+                ):
                     errors["base"] = "duplicate_output"
             for key, entity_id in configured.items():
                 target = registry.async_get(entity_id)
                 if target is None or target.platform != "mqtt" or target.domain != "text":
                     errors[key] = "mqtt_display_only"
-            if any(key in user_input for key in _WASTE_ENTITIES):
+            if any(key in user_input for key in _WASTE_ENTITIES if key != PAGE_CONTROL):
                 for key in (WASTE_CALENDAR, WASTE_BUTTON, WASTE_LED):
                     if key not in user_input:
                         errors[key] = "waste_fields_required"
@@ -150,13 +227,22 @@ class ButtonPlusPanelConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     if target is None or target.platform != "mqtt" or target.domain != domain:
                         errors[key] = "mqtt_waste_only"
                     elif any(
-                        target.entity_id in (other.data.get(field) for field in _WASTE_ENTITIES)
+                        target.entity_id in (other.data.get(field) for field in _CONTROL_FIELDS)
                         for other in self._async_current_entries()
                         if entry is None or other.entry_id != entry.entry_id
                     ):
                         errors[key] = "output_in_use"
                 if WASTE_WALL_LED in user_input and user_input.get(WASTE_LED) == user_input[WASTE_WALL_LED]:
                     errors[WASTE_WALL_LED] = "separate_wall_led"
+            _validate_overview(
+                self.hass, registry, user_input, errors,
+                {
+                    other.data.get(key)
+                    for other in self._async_current_entries()
+                    if entry is None or other.entry_id != entry.entry_id
+                    for key in _CONTROL_FIELDS
+                },
+            )
             if not errors:
                 if entry is not None:
                     return self.async_update_reload_and_abort(

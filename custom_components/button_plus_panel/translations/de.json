@@ -29,7 +29,22 @@
           "countdown_bulky": "Resttage: Sperrmüll",
           "countdown_sort": "Müll-Infoseite nach dem nächsten Termin sortieren",
           "waste_preview_title": "Startseite: oberes Label der Info-Taste",
-          "waste_preview_value": "Startseite: Resttage auf der Info-Taste"
+          "waste_preview_value": "Startseite: Resttage auf der Info-Taste",
+          "overview_button": "Tür/Fenster: Taste auf der Startseite",
+          "overview_back_button": "Stockwerksübersicht: optionale Zurück-Taste",
+          "overview_status_value": "Tür/Fenster: Anzahl auf der Startseite",
+          "overview_status_led": "Tür/Fenster: RGB-Front-LED auf der Startseite",
+          "overview_front_door": "Haustürkontakt für die rote Warnung",
+          "overview_light_labels": "Optionale Labels für Lichter",
+          "overview_upstairs": "Stockwerk in Reihe 2 (Obergeschoss)",
+          "overview_ground": "Stockwerk in Reihe 3 (Erdgeschoss)",
+          "overview_basement": "Stockwerk in Reihe 4 (Keller)",
+          "overview_upstairs_contacts": "Reihe 2 links: offene Kontakte",
+          "overview_upstairs_lights": "Reihe 2 rechts: eingeschaltete Lichter",
+          "overview_ground_contacts": "Reihe 3 links: offene Kontakte",
+          "overview_ground_lights": "Reihe 3 rechts: eingeschaltete Lichter",
+          "overview_basement_contacts": "Reihe 4 links: offene Kontakte",
+          "overview_basement_lights": "Reihe 4 rechts: eingeschaltete Lichter"
         },
         "data_description": {
           "contact_labels": "Wähle ein oder mehrere Labels. Ein Kontakt mit mindestens einem dieser Labels zählt einmal. Bei ausgewählten Labels wird die manuelle Auswahl nicht verwendet."
@@ -63,7 +78,22 @@
           "countdown_bulky": "Resttage: Sperrmüll",
           "countdown_sort": "Müll-Infoseite nach dem nächsten Termin sortieren",
           "waste_preview_title": "Startseite: oberes Label der Info-Taste",
-          "waste_preview_value": "Startseite: Resttage auf der Info-Taste"
+          "waste_preview_value": "Startseite: Resttage auf der Info-Taste",
+          "overview_button": "Tür/Fenster: Taste auf der Startseite",
+          "overview_back_button": "Stockwerksübersicht: optionale Zurück-Taste",
+          "overview_status_value": "Tür/Fenster: Anzahl auf der Startseite",
+          "overview_status_led": "Tür/Fenster: RGB-Front-LED auf der Startseite",
+          "overview_front_door": "Haustürkontakt für die rote Warnung",
+          "overview_light_labels": "Optionale Labels für Lichter",
+          "overview_upstairs": "Stockwerk in Reihe 2 (Obergeschoss)",
+          "overview_ground": "Stockwerk in Reihe 3 (Erdgeschoss)",
+          "overview_basement": "Stockwerk in Reihe 4 (Keller)",
+          "overview_upstairs_contacts": "Reihe 2 links: offene Kontakte",
+          "overview_upstairs_lights": "Reihe 2 rechts: eingeschaltete Lichter",
+          "overview_ground_contacts": "Reihe 3 links: offene Kontakte",
+          "overview_ground_lights": "Reihe 3 rechts: eingeschaltete Lichter",
+          "overview_basement_contacts": "Reihe 4 links: offene Kontakte",
+          "overview_basement_lights": "Reihe 4 rechts: eingeschaltete Lichter"
         },
         "data_description": {
           "contact_labels": "Wähle ein oder mehrere Labels. Ein Kontakt mit mindestens einem dieser Labels zählt einmal. Bei ausgewählten Labels wird die manuelle Auswahl nicht verwendet."
@@ -83,7 +113,10 @@
       "temperature_sensor_required": "Wähle den Temperatursensor für das separate Feld.",
       "countdown_calendar_required": "Wähle für die Resttage-Anzeige einen Abfallkalender.",
       "countdown_sort_targets": "Für die Sortierung brauchen alle fünf Tasten auf Seite 2 jeweils ein MQTT-Mittellabel, ein oberes Label und eine RGB-Front-LED.",
-      "waste_preview_pair_required": "Wähle für die Info-Taste beide Anzeigefelder."
+      "waste_preview_pair_required": "Wähle für die Info-Taste beide Anzeigefelder.",
+      "overview_required": "Dieses Feld ist für die Stockwerksübersicht nötig.",
+      "overview_floor": "Wähle ein vorhandenes Stockwerk, das noch keiner anderen Reihe zugeordnet ist.",
+      "overview_same_button": "Wähle eine eigene RGB-Front-LED am selben Button+-Taster wie den Zähler und das Tastenereignis."
     },
     "abort": {
       "reconfigure_successful": "Die Panelkonfiguration wurde aktualisiert."

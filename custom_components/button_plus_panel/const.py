@@ -31,4 +31,20 @@ COUNTDOWN_SORT = "countdown_sort"
 WASTE_PREVIEW_TITLE = "waste_preview_title"
 WASTE_PREVIEW_VALUE = "waste_preview_value"
 WASTE_PREVIEW_OUTPUTS = (WASTE_PREVIEW_TITLE, WASTE_PREVIEW_VALUE)
-ALL_OUTPUTS = (*DISPLAY_OUTPUTS, *COUNTDOWN_OUTPUTS.values(), *WASTE_PREVIEW_OUTPUTS)
+OVERVIEW_BUTTON = "overview_button"
+OVERVIEW_BACK_BUTTON = "overview_back_button"
+OVERVIEW_STATUS_VALUE = "overview_status_value"
+OVERVIEW_STATUS_LED = "overview_status_led"
+OVERVIEW_FRONT_DOOR = "overview_front_door"
+OVERVIEW_LIGHT_LABELS = "overview_light_labels"
+OVERVIEW_FLOORS = ("overview_upstairs", "overview_ground", "overview_basement")
+OVERVIEW_ROW_OUTPUTS = tuple(
+    (f"{floor}_contacts", f"{floor}_lights") for floor in OVERVIEW_FLOORS
+)
+OVERVIEW_PAGE = 3
+OVERVIEW_TEXT_OUTPUTS = (OVERVIEW_STATUS_VALUE, *(key for row in OVERVIEW_ROW_OUTPUTS for key in row))
+OVERVIEW_REQUIRED = (
+    OVERVIEW_BUTTON, OVERVIEW_STATUS_LED, OVERVIEW_FRONT_DOOR, PAGE_CONTROL,
+    *OVERVIEW_FLOORS, *OVERVIEW_TEXT_OUTPUTS,
+)
+ALL_OUTPUTS = (*DISPLAY_OUTPUTS, *COUNTDOWN_OUTPUTS.values(), *WASTE_PREVIEW_OUTPUTS, *OVERVIEW_TEXT_OUTPUTS)

@@ -8,7 +8,7 @@ try:
     from homeassistant import bootstrap, config_entries, loader
     from homeassistant.core import HomeAssistant
     from homeassistant.data_entry_flow import FlowResultType
-    from homeassistant.helpers import entity_registry as er
+    from homeassistant.helpers import device_registry as dr, entity_registry as er, floor_registry as fr
     from homeassistant.helpers import label_registry as lr
     from homeassistant.helpers.selector import LabelSelector
 except ModuleNotFoundError as err:
@@ -25,6 +25,11 @@ from custom_components.button_plus_panel.const import (
     COUNTDOWN_OUTPUTS,
     DOMAIN,
     OUTPUTS,
+    OVERVIEW_BUTTON,
+    OVERVIEW_FLOORS,
+    OVERVIEW_FRONT_DOOR,
+    OVERVIEW_STATUS_LED,
+    OVERVIEW_TEXT_OUTPUTS,
     PAGE_CONTROL,
     TEMPERATURE_SENSOR,
     TEMPERATURE_OUTPUT,
@@ -66,6 +71,58 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
         result = await flow.async_step_user(self.data)
         self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
         self.assertEqual(result["data"], self.data)
+
+    async def test_floor_overview_requires_dedicated_mqtt_button_and_distinct_floors(self):
+        flow = ButtonPlusPanelConfigFlow()
+        flow.hass = self.hass
+        flow.context = {"source": config_entries.SOURCE_USER}
+        registry = er.async_get(self.hass)
+        floor_registry = fr.async_get(self.hass)
+        mqtt_entry = config_entries.ConfigEntry(
+            data={}, discovery_keys=MappingProxyType({}), domain="mqtt", minor_version=1,
+            options={}, source=config_entries.SOURCE_IGNORE, subentries_data=None,
+            title="Test MQTT", unique_id=None, version=1,
+        )
+        await self.hass.config_entries.async_add(mqtt_entry)
+        devices = dr.async_get(self.hass)
+        button = devices.async_get_or_create(
+            config_entry_id=mqtt_entry.entry_id, identifiers={("mqtt", "button")}
+        ).id
+        other = devices.async_get_or_create(
+            config_entry_id=mqtt_entry.entry_id, identifiers={("mqtt", "other")}
+        ).id
+        data = {
+            **self.data,
+            OVERVIEW_FRONT_DOOR: self.data[CONTACTS][0],
+            **{key: floor_registry.async_create(key).floor_id for key in OVERVIEW_FLOORS},
+            **{
+                key: registry.async_get_or_create("text", "mqtt", key, device_id=button).entity_id
+                for key in OVERVIEW_TEXT_OUTPUTS
+            },
+            OVERVIEW_BUTTON: registry.async_get_or_create(
+                "event", "mqtt", "overview_press", device_id=button
+            ).entity_id,
+            PAGE_CONTROL: registry.async_get_or_create("number", "mqtt", "page").entity_id,
+        }
+        self.assertEqual(
+            (await flow.async_step_user(data))["errors"][OVERVIEW_STATUS_LED],
+            "overview_required",
+        )
+        data[OVERVIEW_STATUS_LED] = registry.async_get_or_create(
+            "light", "mqtt", "other_led", device_id=other,
+            capabilities={"supported_color_modes": ["rgb"]},
+        ).entity_id
+        self.assertEqual(
+            (await flow.async_step_user(data))["errors"][OVERVIEW_STATUS_LED],
+            "overview_same_button",
+        )
+        data[OVERVIEW_STATUS_LED] = registry.async_get_or_create(
+            "light", "mqtt", "overview_led", device_id=button,
+            capabilities={"supported_color_modes": ["rgb"]},
+        ).entity_id
+        invalid = {**data, OVERVIEW_FLOORS[1]: data[OVERVIEW_FLOORS[0]]}
+        self.assertEqual((await flow.async_step_user(invalid))["errors"][OVERVIEW_FLOORS[1]], "overview_floor")
+        self.assertEqual((await flow.async_step_user(data))["type"], FlowResultType.CREATE_ENTRY)
 
     async def test_clock_output_can_have_an_outside_temperature_sensor(self):
         flow = ButtonPlusPanelConfigFlow()
